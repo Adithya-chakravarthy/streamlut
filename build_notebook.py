@@ -10,12 +10,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DRIVE = "/content/drive/MyDrive/streamlut"
 
-MD_INTRO = """# StreamLUT — Week 1 (v1.1): setup, CWRU data and the frozen evaluation protocol
+MD_INTRO = """# StreamLUT — Week 1 (v1.1b): setup, CWRU data and the frozen evaluation protocol
 
 **Before you start:** Runtime → Change runtime type → **T4 GPU**, then Runtime → **Run all**. It takes about 30–45 minutes, mostly the download and the MNIST check. Everything is saved in Google Drive under `MyDrive/streamlut/`.
 
 What this notebook does:
-1. Installs `torch-dwn` and checks it on the GPU with one epoch of MNIST.
+1. Installs `torch-dwn` and checks it on the GPU with one epoch of MNIST. If Colab has no GPU free, choose **Connect** to use a CPU runtime: the check is skipped and everything else still runs.
 2. Writes the project code (`streamlut/`) to Drive, so every later notebook imports exactly the same files.
 3. Runs the protocol self-tests. The decision rule and the metrics are fixed **before** any model is trained.
 4. Downloads the CWRU 48 kHz drive-end files and checks each one (length, speed, contents). File 174 is left out: it holds a variable named X173, has no speed value and only 1.33 s of data at 48 kHz, so it is most likely a mislabelled 12 kHz recording. 39 files are used.
@@ -27,7 +27,7 @@ C_PIP = """# 1. Install torch-dwn first, before torch is imported
 !pip -q install torch-dwn
 !pip show torch-dwn | head -2"""
 
-C_SETUP = """# 2. Google Drive, folders and GPU check
+C_SETUP = """# 2. Google Drive, folders and GPU check (the data steps also run without a GPU)
 import os, sys, json, time, platform
 from pathlib import Path
 from google.colab import drive
@@ -40,45 +40,52 @@ for d in ('code/streamlut', 'data/cwru/raw', 'w1'):
 import torch
 REPORT = {'started': time.strftime('%%Y-%%m-%%d %%H:%%M:%%S'), 'python': platform.python_version(),
           'torch': torch.__version__}
-if not torch.cuda.is_available():
-    raise SystemExit('No GPU. Runtime -> Change runtime type -> T4 GPU, then Run all again.')
-REPORT['gpu'] = torch.cuda.get_device_name(0)
-import torch_dwn as dwn
-print('Drive folder:', ROOT)
-print('torch', torch.__version__, '| GPU:', REPORT['gpu'], '| torch-dwn imported')""" % DRIVE
+GPU = torch.cuda.is_available()
+REPORT['gpu'] = torch.cuda.get_device_name(0) if GPU else 'none (CPU runtime)'
+if GPU:
+    import torch_dwn as dwn
+    print('GPU:', REPORT['gpu'], '| torch-dwn imported')
+else:
+    print('No GPU in this session: the torch-dwn check (cell 3) is skipped.')
+    print('Everything else (data, folds, streams) runs on the CPU.')
+print('Drive folder:', ROOT)""" % DRIVE
 
-C_MNIST = """# 3. torch-dwn check: one epoch of the README's MNIST model (2 LUT layers, learnable mapping)
-import torch.nn as nn, torch.nn.functional as F, torchvision
-torch.manual_seed(0)
-tr = torchvision.datasets.MNIST('/content/mnist', train=True, download=True)
-te = torchvision.datasets.MNIST('/content/mnist', train=False, download=True)
-x_tr = tr.data.reshape(len(tr.data), -1).float() / 255
-x_te = te.data.reshape(len(te.data), -1).float() / 255
-thermo = dwn.DistributiveThermometer(3).fit(x_tr)
-b_tr = thermo.binarize(x_tr).flatten(start_dim=1).to(torch.uint8)
-b_te = thermo.binarize(x_te).flatten(start_dim=1).to(torch.uint8)
-model = nn.Sequential(dwn.LUTLayer(b_tr.size(1), 2000, n=6, mapping='learnable'),
-                      dwn.LUTLayer(2000, 1000, n=6),
-                      dwn.GroupSum(10, tau=1/0.3)).cuda()
-opt = torch.optim.Adam(model.parameters(), lr=1e-2)
-t0 = time.time()
-model.train()
-perm = torch.randperm(len(b_tr))
-for i in range(0, len(b_tr), 32):
-    idx = perm[i:i + 32]
-    loss = F.cross_entropy(model(b_tr[idx].cuda().float()), tr.targets[idx].cuda())
-    opt.zero_grad(); loss.backward(); opt.step()
-model.eval()
-correct = 0
-with torch.no_grad():
-    for i in range(0, len(b_te), 1000):
-        pred = model(b_te[i:i + 1000].cuda().float()).argmax(1).cpu()
-        correct += (pred == te.targets[i:i + 1000]).sum().item()
-acc = correct / len(b_te)
-REPORT['mnist_1epoch_acc'] = round(acc, 4)
-REPORT['mnist_1epoch_s'] = round(time.time() - t0)
-print(f'DWN on MNIST after 1 epoch: test accuracy {acc:.3f} ({time.time() - t0:.0f} s)')
-print('PASS' if acc > 0.5 else 'CHECK: close to chance (0.1), so the torch-dwn install is probably broken')"""
+C_MNIST = """# 3. torch-dwn check on the GPU: one epoch of the README's MNIST model (skipped without a GPU)
+if not GPU:
+    REPORT['mnist_1epoch_acc'] = 'skipped (CPU runtime)'
+    print('Skipped: no GPU in this session (the check passed in the first run).')
+else:
+    import torch.nn as nn, torch.nn.functional as F, torchvision
+    torch.manual_seed(0)
+    tr = torchvision.datasets.MNIST('/content/mnist', train=True, download=True)
+    te = torchvision.datasets.MNIST('/content/mnist', train=False, download=True)
+    x_tr = tr.data.reshape(len(tr.data), -1).float() / 255
+    x_te = te.data.reshape(len(te.data), -1).float() / 255
+    thermo = dwn.DistributiveThermometer(3).fit(x_tr)
+    b_tr = thermo.binarize(x_tr).flatten(start_dim=1).to(torch.uint8)
+    b_te = thermo.binarize(x_te).flatten(start_dim=1).to(torch.uint8)
+    model = nn.Sequential(dwn.LUTLayer(b_tr.size(1), 2000, n=6, mapping='learnable'),
+                          dwn.LUTLayer(2000, 1000, n=6),
+                          dwn.GroupSum(10, tau=1/0.3)).cuda()
+    opt = torch.optim.Adam(model.parameters(), lr=1e-2)
+    t0 = time.time()
+    model.train()
+    perm = torch.randperm(len(b_tr))
+    for i in range(0, len(b_tr), 32):
+        idx = perm[i:i + 32]
+        loss = F.cross_entropy(model(b_tr[idx].cuda().float()), tr.targets[idx].cuda())
+        opt.zero_grad(); loss.backward(); opt.step()
+    model.eval()
+    correct = 0
+    with torch.no_grad():
+        for i in range(0, len(b_te), 1000):
+            pred = model(b_te[i:i + 1000].cuda().float()).argmax(1).cpu()
+            correct += (pred == te.targets[i:i + 1000]).sum().item()
+    acc = correct / len(b_te)
+    REPORT['mnist_1epoch_acc'] = round(acc, 4)
+    REPORT['mnist_1epoch_s'] = round(time.time() - t0)
+    print(f'DWN on MNIST after 1 epoch: test accuracy {acc:.3f} ({time.time() - t0:.0f} s)')
+    print('PASS' if acc > 0.5 else 'CHECK: close to chance (0.1), so the torch-dwn install is probably broken')"""
 
 MD_CODE = """## Project code
 The next five cells write the package to Drive (`MyDrive/streamlut/code/streamlut/`). Later notebooks import the same files, so the protocol cannot drift between experiments."""
@@ -255,6 +262,6 @@ def to_ipynb(cell_list):
 
 
 if __name__ == "__main__":
-    out = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "notebooks" / "paper2_w1_setup_cwru_v1_1.ipynb"
+    out = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "paper2_w1_setup_cwru.ipynb"
     out.write_text(json.dumps(to_ipynb(cells()), indent=1))
     print("wrote", out)

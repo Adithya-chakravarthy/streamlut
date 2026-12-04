@@ -1,0 +1,282 @@
+"""Week 2 pilot models in PyTorch. The DWN models need a CUDA GPU (torch-dwn has no CPU kernel).
+
+A'  Streamed flat DWN: thermometer bits of the current sample and of 35 past samples
+    (pilot_np.delays_a) -> LUT layer with a learnable mapping -> LUT layer with fixed
+    wiring -> GroupSum. Taps exist only at the input.
+C   StreamLUT with fixed dilated taps: five LUT layers; layer l reads its input at delays
+    {0, d_l, 2 d_l} (d = 1, 4, 16, 64, 256) through a learnable mapping over
+    (channel x delay); then a fixed-wiring output LUT layer and GroupSum.
+E   Causal dilated CNN with the same receptive field (683 samples). Float here; the int8
+    version for the FPGA comes with hls4ml.
+
+Every time position is a batch row of the LUT layers, so the weights are shared over time.
+Pooling is causal and 'valid': a model trained on crops runs unchanged on a stream of any
+length, and its output at time t depends only on samples t-682 ... t.
+"""
+from __future__ import annotations
+
+import time
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from . import pilot_np as pn
+
+try:
+    import torch_dwn as dwn
+except Exception as err:  # pragma: no cover - only without torch-dwn
+    dwn = None
+    _DWN_IMPORT_ERROR = err
+
+
+def temporal_pool(h, delays):
+    """h (B, T, C) -> (B, T - max d, C * len(delays)); slot k*C + c of output t holds
+    h[:, t + max d - delays[k], c] (the same layout as pilot_np.pool_np)."""
+    m = max(delays)
+    T = h.shape[1]
+    return torch.cat([h[:, m - d:T - d, :] for d in delays], dim=-1)
+
+
+class LUT(nn.Module):
+    """torch-dwn LUTLayer applied at every time position: (B, T, C) -> (B, T, out) of 0/1."""
+
+    def __init__(self, in_size, out_size, mapping, n=pn.LUT_INPUTS):
+        super().__init__()
+        if dwn is None:
+            raise ImportError(f"torch-dwn is not available: {_DWN_IMPORT_ERROR}")
+        self.in_size, self.out_size, self.n = int(in_size), int(out_size), int(n)
+        if isinstance(mapping, np.ndarray):
+            mapping = torch.as_tensor(mapping.astype(np.int32))
+        self.layer = dwn.LUTLayer(self.in_size, self.out_size, n=self.n, mapping=mapping)
+
+    def forward(self, h):
+        B, T, C = h.shape
+        y = self.layer(h.reshape(B * T, C).contiguous())
+        return y.reshape(B, T, self.out_size)
+
+    def learnable(self):
+        return hasattr(self.layer.mapping, "weights")
+
+    def hard_mapping(self):
+        """(out, n) input index of every LUT input: argmax of the learnable mapping, or the
+        fixed wiring."""
+        m = self.layer.mapping
+        idx = m.weights.detach().argmax(dim=0) if hasattr(m, "weights") else m.detach()
+        return idx.reshape(self.out_size, self.n).cpu().numpy().astype(np.int64)
+
+    def table(self):
+        """(out, 2^n) truth tables as 0/1: the forward pass outputs (LUT value > 0)."""
+        return (self.layer.luts.detach() > 0).cpu().numpy().astype(np.uint8)
+
+
+class StreamDWN(nn.Module):
+    """Thermometer -> [temporal pool -> LUT layer] x L -> GroupSum.
+    spec: one (delays, width, learnable mapping?) tuple per layer; layer 0 reads the
+    thermometer bits; a layer with delays (0,) reads only the current output of the layer
+    before it."""
+
+    def __init__(self, thresholds, spec, n_classes=pn.N_CLASSES, seed=0, n=pn.LUT_INPUTS):
+        super().__init__()
+        rng = np.random.default_rng(seed)
+        self.register_buffer("thr", torch.as_tensor(np.asarray(thresholds, np.float32)))
+        self.spec = [(tuple(int(d) for d in delays), int(w), bool(learn))
+                     for delays, w, learn in spec]
+        self.n_classes, self.n = int(n_classes), int(n)
+        self.luts = nn.ModuleList()
+        self.n_src = []
+        c = len(thresholds)
+        for delays, w, learn in self.spec:
+            in_size = c * len(delays)
+            mapping = "learnable" if learn else pn.balanced_mapping(in_size, w, n, rng)
+            self.luts.append(LUT(in_size, w, mapping, n))
+            self.n_src.append(c)
+            c = w
+        if c % self.n_classes:
+            raise ValueError("the last layer's width must be a multiple of the class count")
+        self.tau = pn.group_tau(c // self.n_classes)
+        self.head = dwn.GroupSum(self.n_classes, tau=self.tau)
+        self.R = 1 + sum(max(d) for d, _, _ in self.spec)
+
+    def forward(self, x):
+        """x (B, L) ADC codes -> scores (B, L - R + 1, n_classes) = popcounts / tau."""
+        h = (x.float().unsqueeze(-1) > self.thr).float()
+        for (delays, _, _), lut in zip(self.spec, self.luts):
+            if delays != (0,):
+                h = temporal_pool(h, delays)
+            h = lut(h)
+        B, T, C = h.shape
+        return self.head(h.reshape(B * T, C)).reshape(B, T, self.n_classes)
+
+
+class CausalCNN(nn.Module):
+    """Five valid dilated Conv1d layers (kernel 3) with ReLU, then a 1x1 output layer."""
+
+    def __init__(self, channels, dilations=pn.DILATIONS, n_classes=pn.N_CLASSES, scale=1.0):
+        super().__init__()
+        self.channels, self.dilations = int(channels), tuple(dilations)
+        self.n_classes, self.scale = int(n_classes), float(scale)
+        convs, c = [], 1
+        for d in self.dilations:
+            convs.append(nn.Conv1d(c, self.channels, 3, dilation=d))
+            c = self.channels
+        self.convs = nn.ModuleList(convs)
+        self.out = nn.Conv1d(self.channels, self.n_classes, 1)
+        self.R = 1 + 2 * sum(self.dilations)
+
+    def forward(self, x):
+        """x (B, L) ADC codes -> logits (B, L - R + 1, n_classes)."""
+        h = (x.float() / self.scale).unsqueeze(1)
+        for conv in self.convs:
+            h = torch.relu(conv(h))
+        return self.out(h).transpose(1, 2)
+
+
+def build(kind, size, thresholds, scale=1.0, seed=0):
+    """The pilot models: kind in {"A'", "C", "E"}, size in {"S", "M"} (pilot_np.SIZES)."""
+    cfg = pn.SIZES[kind][size]
+    torch.manual_seed(seed)
+    if kind == "A'":
+        spec = [(pn.delays_a(pn.receptive_field()), cfg["w1"], True), ((0,), cfg["w2"], False)]
+        return StreamDWN(thresholds, spec, seed=seed)
+    if kind == "C":
+        spec = [((0, d, 2 * d), w, True) for d, w in zip(pn.DILATIONS, cfg["widths"])]
+        spec.append(((0,), cfg["head"], False))
+        return StreamDWN(thresholds, spec, seed=seed)
+    if kind == "E":
+        return CausalCNN(cfg["channels"], scale=scale)
+    raise ValueError(f"unknown model {kind}")
+
+
+def n_params(model):
+    return int(sum(p.numel() for p in model.parameters() if p.requires_grad))
+
+
+def train_model(model, sampler, steps, lr, milestones=(0.6, 0.85), device="cuda",
+                log_every=100, seed=0, verbose=True):
+    """Adam with step decay; cross-entropy at every output position of every crop.
+    Returns the training curve [(step, mean loss over the last log_every steps)] and seconds."""
+    torch.manual_seed(seed)
+    model.to(device).train()
+    opt = torch.optim.Adam([p for p in model.parameters() if p.requires_grad], lr=lr)
+    sched = torch.optim.lr_scheduler.MultiStepLR(
+        opt, [max(1, int(m * steps)) for m in milestones], gamma=0.1)
+    curve, run, t0 = [], [], time.time()
+    for step in range(1, steps + 1):
+        X, Y = sampler.batch()
+        x = torch.as_tensor(X, device=device)
+        out = model(x)
+        B, T, C = out.shape
+        y = torch.as_tensor(Y, device=device).repeat_interleave(T)
+        loss = F.cross_entropy(out.reshape(B * T, C), y)
+        opt.zero_grad(set_to_none=True)
+        loss.backward()
+        opt.step()
+        sched.step()
+        run.append(float(loss.item()))
+        if step % log_every == 0 or step == steps:
+            curve.append((step, float(np.mean(run))))
+            if verbose and (step % (log_every * 5) == 0 or step == steps):
+                print(f"    step {step:5d}/{steps}  loss {curve[-1][1]:.4f}  "
+                      f"({time.time() - t0:.0f} s)", flush=True)
+            run = []
+    return curve, time.time() - t0
+
+
+@torch.no_grad()
+def stream_scores(model, codes, chunk=16384, device="cuda"):
+    """Scores for every sample of one episode, computed in chunks. The stream is left-padded
+    with R-1 zero codes; the protocol's 1 s warm-up (12,000 samples) is longer than R."""
+    model.to(device).eval()
+    R = model.R
+    codes = np.asarray(codes, np.int16)
+    x = np.concatenate([np.zeros(R - 1, np.int16), codes])
+    out = np.empty((len(codes), model.n_classes), np.float32)
+    for s, e, lo, hi in pn.chunk_plan(len(codes), chunk, R):
+        xt = torch.as_tensor(np.ascontiguousarray(x[lo:hi])[None], device=device)
+        out[s:e] = model(xt)[0].float().cpu().numpy()
+    return out
+
+
+def export_dwn(model, msb_first):
+    """Integer model for pilot_np.dwn_forward_np (and, later, the Verilog generator)."""
+    layers = [dict(delays=np.asarray(d), n_src=int(c), width=int(w),
+                   mapping=lut.hard_mapping(), table=lut.table())
+              for (d, w, _), c, lut in zip(model.spec, model.n_src, model.luts)]
+    return dict(thr=model.thr.detach().cpu().numpy(), layers=layers, n_classes=model.n_classes,
+                tau=float(model.tau), msb_first=bool(msb_first), R=int(model.R))
+
+
+def model_cost(model):
+    """Pilot cost estimate (pilot_np): LUT+SRL for the DWN models, MAC/sample for the CNN."""
+    if isinstance(model, CausalCNN):
+        return pn.cnn_cost(model.channels, model.dilations, model.n_classes)
+    layers = [dict(mapping=lut.hard_mapping(), delays=d, n_src=c, width=w)
+              for (d, w, _), c, lut in zip(model.spec, model.n_src, model.luts)]
+    return pn.dwn_cost(layers)
+
+
+def probe_address_order(device="cuda"):
+    """How torch-dwn's CUDA kernel forms a LUT address: True if input 0 is the most
+    significant bit. Read from the kernel's behaviour on one LUT, not assumed."""
+    n = pn.LUT_INPUTS
+    mapping = torch.arange(n, dtype=torch.int32).reshape(1, n)
+    layer = dwn.LUTLayer(n, 1, n=n, mapping=mapping).to(device)
+    with torch.no_grad():
+        layer.luts.fill_(-1.0)
+        layer.luts[0, 1] = 1.0
+    layer.eval()
+    with torch.no_grad():
+        out = layer(torch.eye(n, device=device))[:, 0].float().cpu().numpy()
+    if out[0] == 1 and out[1:].sum() == 0:
+        return False
+    if out[n - 1] == 1 and out[:n - 1].sum() == 0:
+        return True
+    raise RuntimeError(f"unexpected LUT addressing in torch-dwn: {out.tolist()}")
+
+
+def self_check(device="cuda", verbose=True):
+    """Run before any training. Checks: pooling == the NumPy reference; LUT address order;
+    for small A', C and E models: chunked streaming == one pass, causality (changing the
+    future leaves the past unchanged), the exported integer model == the torch model
+    (popcount = score x tau, exactly), and the cost model runs."""
+    rng = np.random.default_rng(0)
+    h = rng.integers(0, 2, (2, 50, 3)).astype(np.float32)
+    for delays in [(0, 1, 2), (0, 4, 8), pn.delays_a(30)]:
+        a = temporal_pool(torch.as_tensor(h, device=device), delays).cpu().numpy()
+        assert np.array_equal(a, pn.pool_np(h, delays)), f"pooling differs for {delays}"
+    msb = probe_address_order(device)
+    thr = pn.thermometer_thresholds([rng.integers(-300, 300, 20000)], 8)
+    torch.manual_seed(0)
+    small = {
+        "A'": StreamDWN(thr, [(pn.delays_a(40), 48, True), ((0,), 32, False)]),
+        "C": StreamDWN(thr, [((0, 1, 2), 24, True), ((0, 4, 8), 24, True), ((0,), 32, False)]),
+        "E": CausalCNN(8, dilations=(1, 4), scale=100.0),
+    }
+    for name, m in small.items():
+        m.to(device).eval()
+        L = 3 * m.R + 400
+        x = rng.integers(-400, 400, L).astype(np.int16)
+        full = stream_scores(m, x, chunk=10 ** 9, device=device)
+        part = stream_scores(m, x, chunk=37, device=device)
+        assert np.allclose(full, part, atol=1e-5), f"{name}: chunked != one pass"
+        t0 = L // 2
+        x2 = x.copy()
+        x2[t0:] = rng.integers(-400, 400, L - t0)
+        s2 = stream_scores(m, x2, chunk=10 ** 9, device=device)
+        assert np.allclose(full[:t0], s2[:t0], atol=1e-5), f"{name}: not causal"
+        cost = model_cost(m)
+        if isinstance(m, StreamDWN):
+            ex = export_dwn(m, msb)
+            xpad = np.concatenate([np.zeros(m.R - 1, np.int16), x])
+            pc = pn.dwn_forward_np(ex, xpad)
+            assert np.array_equal(np.rint(full * m.tau).astype(np.int64), pc), \
+                f"{name}: exported integer model != torch model"
+            assert cost["lut_eq"] > 0
+        else:
+            assert cost["macs_per_sample"] > 0
+    if verbose:
+        print(f"models self-check: PASS (pooling, address order = "
+              f"{'MSB' if msb else 'LSB'}-first, chunking, causality, integer export, cost)")
+    return msb

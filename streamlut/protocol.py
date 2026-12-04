@@ -13,6 +13,10 @@ cluster_bootstrap  95 % CIs by resampling whole clusters (recordings/bearings/re
 sweep(), select_operating_point()
                    The delay / false-alarm / F1 curve over theta, and the frozen rule
                    that picks one operating point on validation streams.
+
+v1.2 (before any model was scored): adds the secondary fault-vs-normal delay, and changes
+the fallback of select_operating_point(). v1.1 took the fewest false alarms first, which
+can pick a setting that never commits (no alarm, every onset missed).
 """
 from __future__ import annotations
 
@@ -22,7 +26,7 @@ import json
 import numpy as np
 
 PROTOCOL = {
-    "version": "pilot-v1.1, frozen 2026-12-04 (CWRU file 174 excluded; piece lengths capped per recording)",
+    "version": "pilot-v1.2, frozen 2026-12-04 (v1.1 + fault-vs-normal detection delay; operating-point fallback = best validation macro-F1)",
     "fs": 12000,
     "adc_quantile": 99.99,
     "adc_margin": 1.5,
@@ -136,12 +140,27 @@ def episode_metrics(c, y, events, n_classes, P=PROTOCOL, normal=0):
     for (t, kind, a, b) in events:
         mask &= ~((idx >= t - gb) & (idx < t + ga))
     cm = confusion(y[mask], c[mask], n_classes)
+
+    # secondary (v1.2): fault-vs-normal detection = any fault class committed after the
+    # onset and kept (the fault class may change) for hold_s; false alarms before the
+    # onset are the same entries into a fault class as wrong_pre above
+    fault_on = (c >= 0) & (c != normal)
+    next_off = np.minimum.accumulate(np.where(~fault_on, idx, T)[::-1])[::-1]
+    ok_any = fault_on & (next_off - idx >= np.minimum(hold, T - idx))
+    hits_any = np.flatnonzero(ok_any[t_on:])
+    any_delay = hits_any[0] / fs if len(hits_any) else float("nan")
     return dict(delay_s=delay, detected=bool(len(hits)), fa=fa, ctrl_fa=ctrl_fa,
-                stable_s=stable / fs, cm=cm)
+                stable_s=stable / fs, cm=cm,
+                any_delay_s=any_delay, any_detected=bool(len(hits_any)),
+                fa_pre=int(wrong_pre.sum() + start_wrong), pre_s=(t_on - w) / fs)
 
 
 def _nan_to_inf(v):
     return float("inf") if v != v else v
+
+
+def _nan_to_minus_inf(v):
+    return float("-inf") if v != v else v
 
 
 def aggregate(stats):
@@ -150,6 +169,10 @@ def aggregate(stats):
     det = ~np.isnan(d)
     hours = sum(s["stable_s"] for s in stats) / 3600.0
     fa = sum(s["fa"] for s in stats)
+    da = np.array([s["any_delay_s"] for s in stats], np.float64)
+    deta = ~np.isnan(da)
+    pre_h = sum(s["pre_s"] for s in stats) / 3600.0
+    fa_pre = sum(s["fa_pre"] for s in stats)
     return dict(
         macro_f1=macro_f1(cm),
         median_delay_s=float(np.median(d[det])) if det.any() else float("nan"),
@@ -158,6 +181,10 @@ def aggregate(stats):
         fa_per_h=float(fa / hours) if hours > 0 else float("nan"),
         false_alarms=int(fa),
         ctrl_false_alarms=int(sum(s["ctrl_fa"] for s in stats)),
+        any_median_delay_s=float(np.median(da[deta])) if deta.any() else float("nan"),
+        any_p90_delay_s=float(np.percentile(da[deta], 90)) if deta.any() else float("nan"),
+        any_miss_rate=float(1.0 - deta.mean()),
+        fa_pre_per_h=float(fa_pre / pre_h) if pre_h > 0 else float("nan"),
         n_episodes=len(stats))
 
 
@@ -169,7 +196,8 @@ def cluster_bootstrap(stats, clusters, stats_b=None, n_boot=None, seed=0, P=PROT
     clusters = np.asarray(clusters)
     ids = np.unique(clusters)
     groups = [np.flatnonzero(clusters == g) for g in ids]
-    keys = ("macro_f1", "median_delay_s", "fa_per_h", "miss_rate")
+    keys = ("macro_f1", "median_delay_s", "fa_per_h", "miss_rate",
+            "any_median_delay_s", "any_miss_rate")
     draws = {k: [] for k in keys}
     for _ in range(n_boot):
         sel = np.concatenate([groups[i] for i in rng.integers(len(ids), size=len(ids))])
@@ -207,12 +235,13 @@ def sweep(scores_list, episodes, thetas, k, n_classes, P=PROTOCOL):
 def select_operating_point(rows):
     """Frozen rule, applied on validation streams only: among settings with no missed
     onset and no false alarm, take the lowest median delay; if there is none, take the
-    fewest false alarms per hour, then the lowest miss rate, then the lowest delay."""
+    highest macro-F1, then the fewest false alarms per hour, then the lowest miss rate,
+    then the lowest delay."""
     clean = [r for r in rows if r["miss_rate"] == 0 and r["false_alarms"] == 0]
     if clean:
         return min(clean, key=lambda r: _nan_to_inf(r["median_delay_s"]))
-    return min(rows, key=lambda r: (_nan_to_inf(r["fa_per_h"]), r["miss_rate"],
-                                    _nan_to_inf(r["median_delay_s"])))
+    return min(rows, key=lambda r: (-_nan_to_minus_inf(r["macro_f1"]), _nan_to_inf(r["fa_per_h"]),
+                                    r["miss_rate"], _nan_to_inf(r["median_delay_s"])))
 
 
 def self_test(verbose=True):
@@ -273,6 +302,23 @@ def self_test(verbose=True):
             dict(miss_rate=0.0, false_alarms=3, fa_per_h=9.0, median_delay_s=0.05),
             dict(miss_rate=0.0, false_alarms=0, fa_per_h=0.0, median_delay_s=0.20)]
     assert select_operating_point(rows)["median_delay_s"] == 0.20
+    # 12. fault-vs-normal: the right fault class gives the same delay; no detection stays missed
+    assert abs(m["any_delay_s"] - 59 / fs) < 1e-12 and m["any_detected"]
+    assert not m3["any_detected"] and m2["fa_pre"] == 1 and m4["fa_pre"] == 1
+    # 13. the wrong fault class: missed for the primary metric, detected as "a fault"
+    c5 = np.zeros(T, np.int64)
+    c5[t_on + 100:] = 3
+    m5 = episode_metrics(c5, y, ev, 4, P)
+    assert not m5["detected"] and m5["any_detected"] and abs(m5["any_delay_s"] - 100 / fs) < 1e-12
+    agg = aggregate([m, m5])
+    assert agg["miss_rate"] == 0.5 and agg["any_miss_rate"] == 0.0
+    # 14. no clean setting: a setting that never commits (no alarm, all missed) loses to an
+    #     active one with a higher macro-F1
+    rows = [dict(miss_rate=1.0, false_alarms=0, fa_per_h=0.0, median_delay_s=float("nan"),
+                 macro_f1=0.0),
+            dict(miss_rate=0.1, false_alarms=4, fa_per_h=12.0, median_delay_s=0.20, macro_f1=0.71),
+            dict(miss_rate=0.0, false_alarms=9, fa_per_h=30.0, median_delay_s=0.05, macro_f1=0.64)]
+    assert select_operating_point(rows)["macro_f1"] == 0.71
     if verbose:
-        print(f"protocol self-test: 11/11 checks PASS (protocol {protocol_hash()})")
+        print(f"protocol self-test: 14/14 checks PASS (protocol {protocol_hash()})")
     return True

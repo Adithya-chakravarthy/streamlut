@@ -1,0 +1,46 @@
+"""Runs streamlut/models.py on the NumPy stand-in for torch (tests/fake_torch.py).
+Checks the code paths and shapes; the real numerics are checked on the GPU by
+models.self_check() in the notebook."""
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+import fake_torch  # noqa: E402
+
+fake_torch.install()
+from streamlut import models, pilot_np as pn  # noqa: E402
+
+msb = models.self_check("cpu")
+assert msb is False                      # the stand-in is LSB-first by construction
+
+rng = np.random.default_rng(1)
+recs = {c: [rng.integers(-500, 500, 5000).astype(np.int16) for _ in range(2)] for c in range(4)}
+thr = pn.thermometer_thresholds([r for rs in recs.values() for r in rs], 32)
+R = pn.receptive_field()
+sampler = pn.CropSampler(recs, R - 1 + 16, per_class=2, seed=0)
+for kind in ("A'", "C", "E"):
+    for size in ("S", "M"):
+        m = models.build(kind, size, thr, scale=100.0, seed=0)
+        assert m.R == R, (kind, m.R)
+        curve, secs = models.train_model(m, sampler, steps=3, lr=1e-2, device="cpu",
+                                         log_every=1, verbose=False)
+        assert len(curve) == 3 and np.isfinite(curve[-1][1])
+        x = rng.integers(-500, 500, 1500).astype(np.int16)
+        s = models.stream_scores(m, x, chunk=400, device="cpu")
+        assert s.shape == (1500, 4) and np.isfinite(s).all()
+        cost = models.model_cost(m)
+        if kind == "E":
+            assert cost["macs_per_sample"] == pn.cnn_cost(pn.SIZES["E"][size]["channels"])["macs_per_sample"]
+        else:
+            ex = models.export_dwn(m, msb)
+            xpad = np.concatenate([np.zeros(R - 1, np.int16), x])
+            assert np.array_equal(np.rint(s * m.tau).astype(np.int64), pn.dwn_forward_np(ex, xpad))
+            widths = [w for _, w, _ in m.spec]
+            assert cost["lut_nodes"] == sum(widths) and cost["head_luts"] == widths[-1]
+            assert cost["srl"] > 0 and not cost["over_srl_cap"]
+        print(f"{kind}-{size}: R {m.R}, params {models.n_params(m)}, cost {cost}")
+print("models on the NumPy stand-in: PASS")

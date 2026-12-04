@@ -15,3 +15,8 @@ nbtest_root/
 *.jou
 *.log
 *.str
+
+# Regenerated notebooks (builders write them to the repo root; notebooks/ holds the ones that were run)
+/*.ipynb
+# Trained models (kept in Google Drive)
+*.pt

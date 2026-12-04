@@ -1,0 +1,497 @@
+"""Week 2 pilot (G0): everything that needs no GPU, tested on a CPU.
+
+Receptive field and tap sets, thermometer thresholds on integer ADC codes, fixed LUT
+wiring, the class-balanced crop sampler, the chunk plan for streaming inference, a NumPy
+reference of the temporal pool, the pilot cost model, and the evaluation of one run
+(validation sweep -> operating point -> test metrics, CIs and curve).
+
+Cost model (pilot estimate; the Verilog generator in a later week makes it exact):
+  - one LUT6 per DWN node, plus about one LUT per bit of the final layer for the popcount head;
+  - delays of 1-2 samples come from flip-flops; longer delays from one SRLC32E cascade per
+    source bit that covers its longest tap (32 steps per SRL, one addressable tap per SRL,
+    so a second tap inside an already-tapped 32-step segment costs one more SRL);
+  - lut_eq = LUT nodes + head + SRL LUTs. BRAM is not used in this estimate; designs over the
+    6,400-SRL limit of the XC7A35T are flagged.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+DILATIONS = (1, 4, 16, 64, 256)    # kernel 3 per layer -> taps {0, d, 2d}
+N_CLASSES = 4
+LUT_INPUTS = 6
+SRL_CAP = 6400                     # 1,600 SLICEMs x 4 LUTs on the XC7A35T
+
+SIZES = {
+    "A'": {"S": dict(w1=800, w2=400), "M": dict(w1=1600, w2=800)},
+    "C": {"S": dict(widths=(128, 128, 64, 32, 32), head=400),
+          "M": dict(widths=(256, 256, 128, 64, 64), head=800)},
+    "E": {"S": dict(channels=16), "M": dict(channels=32)},
+}
+TRAIN = dict(steps=2000, per_class=16, out_len=256, lr_dwn=1e-2, lr_cnn=3e-3,
+             milestones=(0.6, 0.85), n_bits=32, seed=0)
+
+
+def receptive_field(dilations=DILATIONS):
+    return 1 + 2 * sum(dilations)
+
+
+def delays_a(R):
+    """Candidate input delays for A': dense at short lags, sparser further back; always 0 and R-1."""
+    base = (0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96,
+            112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640)
+    return tuple(sorted({d for d in base if d < R - 1} | {R - 1}))
+
+
+def group_tau(group_size):
+    """GroupSum temperature: sqrt(group)/3, which is 1/0.3 for 100 LUTs per class (torch-dwn README)."""
+    return math.sqrt(group_size) / 3.0
+
+
+def thermometer_thresholds(train_codes, n_bits=32):
+    """Distributive thresholds on integer ADC codes: equal-count bins of the training data,
+    at half-integers so that (code > t) is exact in hardware; strictly increasing."""
+    x = np.concatenate([np.asarray(c).ravel() for c in train_codes]).astype(np.float64)
+    q = np.quantile(x, np.arange(1, n_bits + 1) / (n_bits + 1))
+    thr = np.floor(q) + 0.5
+    for i in range(1, n_bits):
+        if thr[i] <= thr[i - 1]:
+            thr[i] = thr[i - 1] + 1.0
+    return thr.astype(np.float32)
+
+
+def balanced_mapping(in_size, out_size, n=LUT_INPUTS, rng=None):
+    """Fixed LUT wiring like torch-dwn's 'random' mapping: concatenated random permutations of
+    the inputs, so every input is used about equally. int32 array (out_size, n)."""
+    rng = np.random.default_rng(rng)
+    need = out_size * n
+    reps = -(-need // in_size)
+    flat = np.concatenate([rng.permutation(in_size) for _ in range(reps)])[:need]
+    return flat.reshape(out_size, n).astype(np.int32)
+
+
+class CropSampler:
+    """Class-balanced random crops (int16 codes) from training recordings; label = class."""
+
+    def __init__(self, recs_by_class, crop_len, per_class, seed=0):
+        self.recs = {c: [r for r in rs if len(r) >= crop_len] for c, rs in recs_by_class.items()}
+        missing = [c for c, rs in self.recs.items() if not rs]
+        if missing:
+            raise ValueError(f"no recording long enough for classes {missing}")
+        self.classes = sorted(self.recs)
+        self.crop_len, self.per_class = crop_len, per_class
+        self.rng = np.random.default_rng(seed)
+
+    def batch(self):
+        X, Y = [], []
+        for c in self.classes:
+            rs = self.recs[c]
+            for _ in range(self.per_class):
+                r = rs[int(self.rng.integers(len(rs)))]
+                s = int(self.rng.integers(0, len(r) - self.crop_len + 1))
+                X.append(r[s:s + self.crop_len])
+                Y.append(c)
+        return np.stack(X).astype(np.int16), np.asarray(Y, np.int64)
+
+
+def chunk_plan(T, chunk, R):
+    """Streaming inference on a sequence left-padded with R-1 samples: output positions
+    [s, e) need padded input [s, e + R - 1). Returns (s, e, lo, hi) tuples."""
+    return [(s, min(T, s + chunk), s, min(T, s + chunk) + R - 1) for s in range(0, T, chunk)]
+
+
+def pool_np(h, delays):
+    """Temporal pool (causal, valid): h (B, T, C) -> (B, T - max d, C * len(delays));
+    slot k*C + c of output t holds h[:, t + max d - delays[k], c]."""
+    m = max(delays)
+    T = h.shape[1]
+    return np.concatenate([h[:, m - d:T - d, :] for d in delays], axis=-1)
+
+
+def _pool_loop(h, delays):
+    """Loop version of pool_np, used only by the self-test."""
+    m = max(delays)
+    B, T, C = h.shape
+    out = np.empty((B, T - m, C * len(delays)), h.dtype)
+    for k, d in enumerate(delays):
+        for t in range(T - m):
+            out[:, t, k * C:(k + 1) * C] = h[:, t + m - d, :]
+    return out
+
+
+# ----------------------------------------------------------------------------- integer reference
+def lut_eval_np(bits, mapping, table, msb_first=False):
+    """One LUT layer on 0/1 inputs: bits (N, C), mapping (out, n), table (out, 2^n) of 0/1.
+    Address bit l comes from input mapping[:, l]; with msb_first, input 0 is the top bit."""
+    mapping = np.asarray(mapping)
+    n = mapping.shape[1]
+    addr = np.zeros((bits.shape[0], mapping.shape[0]), np.int64)
+    for l in range(n):
+        weight = 1 << (n - 1 - l) if msb_first else 1 << l
+        addr += bits[:, mapping[:, l]].astype(np.int64) * weight
+    return np.asarray(table)[np.arange(mapping.shape[0])[None, :], addr].astype(np.uint8)
+
+
+def dwn_forward_np(export, codes):
+    """Integer reference of a streamed DWN (A' or C): codes (L,) -> popcounts per class,
+    shape (L - R + 1, n_classes). The torch model's scores are these popcounts / tau."""
+    h = (np.asarray(codes)[:, None] > np.asarray(export["thr"])[None, :]).astype(np.uint8)
+    for L in export["layers"]:
+        delays = tuple(int(d) for d in L["delays"])
+        if delays != (0,):
+            h = pool_np(h[None], delays)[0]
+        h = lut_eval_np(h, L["mapping"], L["table"], export["msb_first"])
+    k = int(export["n_classes"])
+    return h.reshape(h.shape[0], k, -1).sum(-1).astype(np.int32)
+
+
+def save_export(path, export):
+    flat = {"thr": np.asarray(export["thr"], np.float32), "n_layers": len(export["layers"]),
+            "n_classes": int(export["n_classes"]), "tau": float(export["tau"]),
+            "msb_first": bool(export["msb_first"]), "R": int(export["R"])}
+    for i, L in enumerate(export["layers"]):
+        flat[f"L{i}_delays"] = np.asarray(L["delays"], np.int32)
+        flat[f"L{i}_n_src"] = int(L["n_src"])
+        flat[f"L{i}_mapping"] = np.asarray(L["mapping"], np.int32)
+        flat[f"L{i}_table"] = np.packbits(np.asarray(L["table"], np.uint8), axis=1)
+        flat[f"L{i}_table_bits"] = int(np.asarray(L["table"]).shape[1])
+    np.savez_compressed(path, **flat)
+
+
+def load_export(path):
+    z = np.load(path)
+    layers = []
+    for i in range(int(z["n_layers"])):
+        nb = int(z[f"L{i}_table_bits"])
+        layers.append(dict(delays=z[f"L{i}_delays"], n_src=int(z[f"L{i}_n_src"]),
+                           mapping=z[f"L{i}_mapping"],
+                           table=np.unpackbits(z[f"L{i}_table"], axis=1)[:, :nb],
+                           width=int(z[f"L{i}_mapping"].shape[0])))
+    return dict(thr=z["thr"], layers=layers, n_classes=int(z["n_classes"]), tau=float(z["tau"]),
+                msb_first=bool(z["msb_first"]), R=int(z["R"]))
+
+
+# ----------------------------------------------------------------------------- cost model
+def chain_cost(delays):
+    """(flip-flops, SRL LUTs, bit-steps) for one source bit tapped at `delays` (see module doc)."""
+    ds = sorted({int(d) for d in delays if int(d) > 0})
+    if not ds:
+        return 0, 0, 0
+    short = [d for d in ds if d <= 2]
+    long_ = [d for d in ds if d > 2]
+    ffs = max(short) if short else 0
+    srls = 0
+    if long_:
+        nseg = -(-max(long_) // 32)
+        per_seg = np.bincount([(d - 1) // 32 for d in long_], minlength=nseg)
+        srls = nseg + int(np.maximum(per_seg - 1, 0).sum())
+    return ffs, srls, max(ds)
+
+
+def taps_from_pool(mapping, delays, n_src):
+    """Pool slot k*n_src + c = (source c, delay delays[k]) -> {source: set(delays)}."""
+    taps = {}
+    for p in np.unique(np.asarray(mapping).ravel()):
+        k, c = divmod(int(p), n_src)
+        taps.setdefault(c, set()).add(int(delays[k]))
+    return taps
+
+
+def taps_cost(taps):
+    ff = srl = bit_steps = n_taps = 0
+    for ds in taps.values():
+        f, s, b = chain_cost(ds)
+        ff, srl, bit_steps = ff + f, srl + s, bit_steps + b
+        n_taps += sum(1 for d in ds if d > 0)
+    return dict(ff=ff, srl=srl, bit_steps=bit_steps, n_taps=n_taps)
+
+
+def dwn_cost(layers):
+    """layers: dicts with 'mapping' (out, n) pool indices, 'delays', 'n_src' and 'width'."""
+    lut_nodes = int(sum(L["width"] for L in layers))
+    head = int(layers[-1]["width"])
+    st = dict(ff=0, srl=0, bit_steps=0, n_taps=0)
+    for L in layers:
+        c = taps_cost(taps_from_pool(L["mapping"], L["delays"], L["n_src"]))
+        for k in st:
+            st[k] += c[k]
+    return dict(kind="dwn", lut_nodes=lut_nodes, head_luts=head, **st,
+                over_srl_cap=bool(st["srl"] > SRL_CAP), lut_eq=lut_nodes + head + st["srl"])
+
+
+def cnn_cost(channels, dilations=DILATIONS, n_classes=N_CLASSES, in_bits=12, act_bits=8):
+    """Parameters, multiply-accumulates per sample and history bits of the causal CNN."""
+    params = macs = hist = 0
+    c_in = 1
+    for i, d in enumerate(dilations):
+        params += c_in * channels * 3 + channels
+        macs += c_in * channels * 3
+        hist += c_in * 2 * d * (in_bits if i == 0 else act_bits)
+        c_in = channels
+    params += channels * n_classes + n_classes
+    macs += channels * n_classes
+    return dict(kind="cnn", params=params, macs_per_sample=macs, history_bits=hist)
+
+
+# ----------------------------------------------------------------------------- evaluation
+def evaluate_run(val_scores, val_eps, test_scores, test_eps, P=None, n_classes=N_CLASSES):
+    """Validation sweep over (theta, k) -> frozen operating-point rule -> one test scoring,
+    cluster-bootstrap CIs, the test curve at the chosen k, and plain argmax (no commit rule).
+    The per-episode test statistics are kept for paired comparisons between models."""
+    from . import protocol
+    P = P or protocol.PROTOCOL
+    margins = np.concatenate([protocol.margins(s) for s in val_scores])
+    thetas = protocol.theta_grid(margins, P)
+    rows = []
+    for k in P["k_grid"]:
+        rows += protocol.sweep(val_scores, val_eps, thetas, k, n_classes, P)
+    op = protocol.select_operating_point(rows)
+    stats = protocol.evaluate(test_scores, test_eps, op["theta"], op["k"], n_classes, P)
+    test = protocol.aggregate(stats)
+    clusters = [int(e["cluster"]) for e in test_eps]
+    ci = protocol.cluster_bootstrap(stats, clusters, n_boot=P["n_boot"])
+    curve = protocol.sweep(test_scores, test_eps, thetas, op["k"], n_classes, P)
+    raw = protocol.aggregate(protocol.evaluate(test_scores, test_eps, 0.0, 1, n_classes, P))
+    cm = sum(st["cm"] for st in stats)
+    recall = (np.diag(cm[:, :n_classes]) / np.maximum(cm.sum(1), 1)).tolist()
+    return dict(val_op=op, val_sweep=rows, test=test, test_ci=ci, test_curve=curve,
+                test_argmax=raw, thetas=[float(t) for t in thetas], test_confusion=cm.tolist(),
+                test_recall_per_class=recall, episode_stats=stats_to_json(stats),
+                clusters=clusters)
+
+
+def stats_to_json(stats):
+    return [{k: (np.asarray(v).tolist() if k == "cm" else
+                 (bool(v) if isinstance(v, (bool, np.bool_)) else
+                  (int(v) if isinstance(v, (int, np.integer)) else float(v))))
+             for k, v in st.items()} for st in stats]
+
+
+def stats_from_json(js):
+    return [{k: (np.asarray(v, np.int64) if k == "cm" else v) for k, v in st.items()} for st in js]
+
+
+def jsonable(obj):
+    """numpy -> plain Python, recursively (NaN stays NaN; Python's json reads it back)."""
+    if isinstance(obj, dict):
+        return {str(k): jsonable(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [jsonable(v) for v in obj]
+    if isinstance(obj, np.ndarray):
+        return jsonable(obj.tolist())
+    if isinstance(obj, (np.bool_,)):
+        return bool(obj)
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.floating):
+        return float(obj)
+    return obj
+
+
+def interp_at(points, cost):
+    """F1 of one model family at `cost`, by linear interpolation in log(cost) between its sizes.
+    Outside their range the nearest size is used and the result is flagged."""
+    pts = sorted((float(c), float(f)) for c, f in points if c and c == c and f == f)
+    if not pts:
+        return float("nan"), "none"
+    if cost <= pts[0][0]:
+        return pts[0][1], ("exact" if cost == pts[0][0] else "below range")
+    if cost >= pts[-1][0]:
+        return pts[-1][1], ("exact" if cost == pts[-1][0] else "above range")
+    for (c0, f0), (c1, f1) in zip(pts, pts[1:]):
+        if c0 <= cost <= c1:
+            w = (np.log(cost) - np.log(c0)) / (np.log(c1) - np.log(c0))
+            return float(f0 + w * (f1 - f0)), "interpolated"
+    return float("nan"), "none"
+
+
+def _mean(v):
+    v = [x for x in v if x == x]
+    return float(np.mean(v)) if v else float("nan")
+
+
+def g0_evidence(runs, n_boot=1999, f1_tol=0.01):
+    """Evidence for gate G0 from the pilot runs (dicts as saved by the W2 notebook).
+
+    Criterion 1: C >= A' in macro-F1 at equal LUT+SRL. Per fold, A''s F1 is interpolated at
+                 C's LUT+SRL estimate (log scale between A'-S and A'-M); paired cluster-
+                 bootstrap CIs compare C and A' of the same size on the same test episodes.
+    Criterion 2: C reaches E's macro-F1 (within f1_tol) at an equal or shorter delay, or with
+                 clearly less hardware (E's hardware is measured later; MAC/sample is given).
+    The 'auto' flags are a summary only; the G0 decision is taken by reading the numbers."""
+    from . import protocol
+    by = {(r["fold"], r["model"], r["size"]): r for r in runs}
+    folds = sorted({r["fold"] for r in runs})
+    out = {"criterion_1": {}, "criterion_2": {}, "paired": []}
+
+    def paired(f, a, b):
+        ra, rb = by.get((f,) + a), by.get((f,) + b)
+        if not (ra and rb):
+            return None
+        sa, sb = stats_from_json(ra["episode_stats"]), stats_from_json(rb["episode_stats"])
+        ci = protocol.cluster_bootstrap(sa, ra["clusters"], stats_b=sb, n_boot=n_boot)
+        d = {k: ra["test"][k] - rb["test"][k] for k in ("macro_f1", "any_median_delay_s",
+                                                          "median_delay_s")}
+        row = dict(fold=f, a="-".join(a), b="-".join(b), diff=d,
+                   ci_macro_f1=ci["macro_f1"], ci_any_median_delay_s=ci["any_median_delay_s"])
+        out["paired"].append(row)
+        return row
+
+    for size in ("S", "M"):
+        rows = []
+        for f in folds:
+            c = by.get((f, "C", size))
+            pts = [(by[(f, "A'", s)]["cost"]["lut_eq"], by[(f, "A'", s)]["test"]["macro_f1"])
+                   for s in ("S", "M") if (f, "A'", s) in by]
+            if not c or not pts:
+                continue
+            f1_a, how = interp_at(pts, c["cost"]["lut_eq"])
+            p = paired(f, ("C", size), ("A'", size))
+            rows.append(dict(fold=f, f1_C=c["test"]["macro_f1"], cost_C=c["cost"]["lut_eq"],
+                             f1_A_at_cost_C=f1_a, how=how, diff=c["test"]["macro_f1"] - f1_a,
+                             ci_C_minus_A_same_size=p["ci_macro_f1"] if p else None))
+        if rows:
+            out["criterion_1"][size] = dict(per_fold=rows, mean_diff=_mean([r["diff"] for r in rows]),
+                                            auto_pass=bool(_mean([r["diff"] for r in rows]) >= 0))
+
+    def fam_mean(model, size, key, sub="test"):
+        return _mean([by[(f, model, size)][sub][key] for f in folds if (f, model, size) in by])
+
+    sizes_c = [s for s in ("S", "M") if any((f, "C", s) in by for f in folds)]
+    sizes_e = [s for s in ("S", "M") if any((f, "E", s) in by for f in folds)]
+    if sizes_c and sizes_e:
+        bc = max(sizes_c, key=lambda s: fam_mean("C", s, "macro_f1"))
+        be = max(sizes_e, key=lambda s: fam_mean("E", s, "macro_f1"))
+        for f in folds:
+            paired(f, ("C", bc), ("E", be))
+        f1c, f1e = fam_mean("C", bc, "macro_f1"), fam_mean("E", be, "macro_f1")
+        dac, dae = fam_mean("C", bc, "any_median_delay_s"), fam_mean("E", be, "any_median_delay_s")
+        dpc, dpe = fam_mean("C", bc, "median_delay_s"), fam_mean("E", be, "median_delay_s")
+        f1_ok = bool(f1c >= f1e - f1_tol)
+        delay_ok = bool(_le(dac, dae))
+        out["criterion_2"] = dict(
+            best_C=bc, best_E=be, f1_C=f1c, f1_E=f1e, any_delay_C=dac, any_delay_E=dae,
+            delay_C=dpc, delay_E=dpe, lut_eq_C=fam_mean("C", bc, "lut_eq", "cost"),
+            macs_per_sample_E=fam_mean("E", be, "macs_per_sample", "cost"),
+            f1_reached=f1_ok, delay_not_longer=delay_ok, auto_pass=bool(f1_ok and delay_ok),
+            note="if F1 is reached at a longer delay, criterion 2 can still pass on hardware "
+                 "(E on the same chip is built later); decide by reading the numbers")
+    c1 = [v["auto_pass"] for v in out["criterion_1"].values()]
+    out["auto_pass"] = bool(c1 and all(c1) and out["criterion_2"].get("auto_pass", False))
+    return out
+
+
+def _le(a, b):
+    a = float("inf") if a != a else a
+    b = float("inf") if b != b else b
+    return a <= b
+
+
+def self_test(verbose=True):
+    rng = np.random.default_rng(0)
+    R = receptive_field()
+    assert R == 683 and delays_a(R)[0] == 0 and delays_a(R)[-1] == R - 1 and len(delays_a(R)) == 36
+    # thresholds: strictly increasing half-integers
+    thr = thermometer_thresholds([rng.integers(-40, 40, 5000), np.zeros(3000)], 32)
+    assert np.all(np.diff(thr) > 0) and np.all((thr - 0.5) % 1 == 0)
+    # balanced mapping: shape, range, every input used
+    m = balanced_mapping(96, 128, 6, 0)
+    assert m.shape == (128, 6) and m.dtype == np.int32 and set(np.unique(m)) == set(range(96))
+    # chunk plan + a causal NumPy model: chunked inference equals one pass
+    x = rng.normal(size=1000)
+    Rt = 17
+    def causal_sum(seg):          # output t = sum of the last Rt inputs (valid)
+        c = np.concatenate([[0.0], np.cumsum(seg)])
+        return c[Rt:] - c[:-Rt]
+    xpad = np.concatenate([np.zeros(Rt - 1), x])
+    full = causal_sum(xpad)
+    part = np.concatenate([causal_sum(xpad[lo:hi]) for (s, e, lo, hi) in chunk_plan(len(x), 97, Rt)])
+    assert np.allclose(full, part) and len(full) == len(x)
+    # pool reference: slot layout
+    h = rng.integers(0, 2, (1, 10, 3)).astype(np.float32)
+    p = pool_np(h, (0, 2))
+    assert np.array_equal(p[0, 0, 3:6], h[0, 0, :]) and np.array_equal(p[0, 0, 0:3], h[0, 2, :])
+    # chain cost rules
+    assert chain_cost([1, 2]) == (2, 0, 2)
+    assert chain_cost([4, 8]) == (0, 2, 8)              # two taps in the first segment
+    assert chain_cost([64, 128]) == (0, 4, 128)         # one tap in segments 2 and 4
+    assert chain_cost([256, 512]) == (0, 16, 512)
+    assert chain_cost([0]) == (0, 0, 0)
+    # taps_from_pool + dwn_cost on a tiny two-layer example
+    m1 = np.array([[0, 5], [3, 1]], np.int32)           # n_src=3, delays (0, 40): slots 3-5 delayed
+    c = dwn_cost([dict(mapping=m1, delays=(0, 40), n_src=3, width=2),
+                  dict(mapping=np.array([[0, 1]], np.int32), delays=(0,), n_src=2, width=1)])
+    assert c["srl"] == 2 * 2 and c["bit_steps"] == 80 and c["lut_nodes"] == 3 and c["lut_eq"] == 3 + 1 + 4
+    e = cnn_cost(16)
+    assert e["macs_per_sample"] == 48 + 4 * 768 + 64
+    # vectorised pool == loop reference
+    h = rng.integers(0, 2, (2, 60, 5)).astype(np.uint8)
+    for dl in [(0, 1, 2), (0, 4, 8), (0, 3, 7, 20), delays_a(30)]:
+        assert np.array_equal(pool_np(h, dl), _pool_loop(h, dl))
+    # LUT addressing, both bit orders
+    tab = np.zeros((1, 64), np.uint8)
+    tab[0, 1] = 1
+    eye = np.eye(6, dtype=np.uint8)
+    mp = np.arange(6)[None, :]
+    assert lut_eval_np(eye, mp, tab, False)[:, 0].tolist() == [1, 0, 0, 0, 0, 0]
+    assert lut_eval_np(eye, mp, tab, True)[:, 0].tolist() == [0, 0, 0, 0, 0, 1]
+    # integer reference of a two-layer streamed DWN against a brute-force loop
+    for msb in (False, True):
+        thr = np.array([-50.5, -0.5, 20.5, 80.5], np.float32)
+        D1, w1, w2, k = (0, 1, 3), 12, 8, 4
+        m1 = balanced_mapping(4 * len(D1), w1, 6, rng)
+        m2 = balanced_mapping(w1, w2, 6, rng)
+        t1 = rng.integers(0, 2, (w1, 64)).astype(np.uint8)
+        t2 = rng.integers(0, 2, (w2, 64)).astype(np.uint8)
+        ex = dict(thr=thr, n_classes=k, tau=1.0, msb_first=msb, R=4,
+                  layers=[dict(delays=D1, n_src=4, mapping=m1, table=t1, width=w1),
+                          dict(delays=(0,), n_src=w1, mapping=m2, table=t2, width=w2)])
+        codes = rng.integers(-120, 120, 40)
+        got = dwn_forward_np(ex, codes)
+        h0 = (codes[:, None] > thr[None, :]).astype(int)
+        def addr(bits, msb_first):
+            return sum(b << (5 - l if msb_first else l) for l, b in enumerate(bits))
+        for t in range(3, 40):
+            h1 = [t1[j, addr([h0[t - D1[sl // 4], sl % 4] for sl in m1[j]], msb)] for j in range(w1)]
+            h2 = [t2[j, addr([h1[i] for i in m2[j]], msb)] for j in range(w2)]
+            assert got[t - 3].tolist() == [sum(h2[c * 2:(c + 1) * 2]) for c in range(k)]
+    # export round trip
+    import os
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        save_export(os.path.join(d, "x.npz"), ex)
+        ex2 = load_export(os.path.join(d, "x.npz"))
+    assert np.array_equal(dwn_forward_np(ex2, codes), got)
+    # interpolation of A' F1 at C's cost
+    assert abs(interp_at([(2000, 0.6), (4000, 0.7)], 2000 * 2 ** 0.5)[0] - 0.65) < 1e-12
+    assert interp_at([(2000, 0.6), (4000, 0.7)], 1000) == (0.6, "below range")
+    # G0 evidence on synthetic runs (episodes built like the protocol self-test)
+    from . import protocol
+    T, t1_, t_on, t3 = 60000, 18000, 30000, 45000
+    y = np.zeros(T, np.int8)
+    y[t_on:] = 2
+    ev = [(t1_, "control", 0, 0), (t_on, "onset", 0, 2), (t3, "control", 2, 2)]
+    def run(f, model, size, lag, cost):
+        stats = []
+        for i in range(6):
+            c = np.zeros(T, np.int64)
+            c[t_on + lag + 10 * i:] = 2
+            stats.append(protocol.episode_metrics(c, y, ev, 4))
+        return dict(fold=f, model=model, size=size, test=protocol.aggregate(stats), cost=cost,
+                    episode_stats=stats_to_json(stats), clusters=[0, 0, 1, 1, 2, 2])
+    runs = []
+    for f in (0, 1):
+        runs += [run(f, "A'", "S", 3000, dict(lut_eq=2000)), run(f, "A'", "M", 2000, dict(lut_eq=4000)),
+                 run(f, "C", "S", 500, dict(lut_eq=2500)), run(f, "C", "M", 400, dict(lut_eq=5000)),
+                 run(f, "E", "S", 900, dict(macs_per_sample=3184)),
+                 run(f, "E", "M", 800, dict(macs_per_sample=12512))]
+    g = g0_evidence(runs, n_boot=50)
+    assert set(g["criterion_1"]) == {"S", "M"} and g["criterion_2"]["best_C"] in ("S", "M")
+    assert len(g["paired"]) == 2 * 2 + 2
+    import json
+    json.loads(json.dumps(jsonable(g)))
+    if verbose:
+        print("pilot helpers self-test: PASS (R = %d, %d A' delays)" % (R, len(delays_a(R))))
+    return True
