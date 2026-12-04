@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Data and generated files (downloaded or rebuilt, never committed)
+data/
+*.mat
+*.npz
+synth_raw/
+nbtest_root/
+
+# Vivado / Vitis outputs (later weeks)
+.Xil/
+*.jou
+*.log
+*.str

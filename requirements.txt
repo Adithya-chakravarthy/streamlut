@@ -1,0 +1,8 @@
+numpy
+scipy
+scikit-learn
+pandas
+matplotlib
+# GPU notebooks (Colab) also use:
+# torch
+# torch-dwn==1.1.1
