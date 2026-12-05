@@ -25,6 +25,11 @@ Code for a planned IEEE Embedded Systems Letters submission.
   - all 683 delays learned, with and without a marginal shift-register-cost push (`TapDecay`, four strengths);
   - plus C′ (random taps) and D (learned taps at every layer) against C.
 - **Week 5c:** every Week 4 and Week 5b model re-scored under evaluation v1.4: one fixed decision stage for all models (argmax of a 256-ms running average), no per-run tuning, no training.
+- **Week 5d:** can a streamed LUT network name the fault type on unseen real bearings? 27 runs with five pre-registered questions:
+  - a multiplier-free envelope front end (|x[t] − x[t−1]| summed over 1 ms, as 32 thermometer bits) plus a speed bit;
+  - training also on the 12 artificial-damage bearings;
+  - a test of whether learned delays sit at the bearing's fault periods (local null);
+  - learned taps at every layer with the memory cost (D0.16).
 
 The Verilog generator and the board results come later.
 
@@ -43,8 +48,10 @@ The Verilog generator and the board results come later.
     - diagnostics at the operating point: short-lived vs persistent false alarms after control splices, and how each test bearing is classified;
     - evaluation v1.3 (`evaluate_run_v13`): running average, healthy-vs-damaged scores and episodes, and the stability-aware operating point;
     - candidate-delay sets (`log_delays`, `d_candidates`, `random_taps`) and per-tap marginal SRL costs (`marginal_tap_costs`);
-    - evaluation v1.4 (`V14`, `evaluate_run_v14`): the fixed decision stage, with and without it, and test curves for the figures.
-  - `models.py`: A′, A, C and E in PyTorch (torch-dwn), training, chunked stream scoring (A: one decision per hop, held in between), integer export, `IntDWN` (re-scores a saved integer model on the GPU, reading each LUT input at its own delay), the W5b kinds (F: flat over a delay subset, trained on windows and streamed per sample; D; C′), `TapDecay` and a GPU self-check.
+    - evaluation v1.4 (`V14`, `evaluate_run_v14`): the fixed decision stage, with and without it, and test curves for the figures;
+    - the W5d front end (`FE_RAW`, `FE_PHYS`, `envelope_np`, `source_bits_np`, `speed_bit`). The integer reference and the export format carry it. Its hardware cost: the envelope datapath, comparators per used envelope bit, and a free speed bit;
+    - the fault-period test (`fault_periods`, `period_alignment` with uniform and local nulls, `period_alignment_pooled`, `period_profile`).
+  - `models.py`: A′, A, C and E in PyTorch (torch-dwn), training, chunked stream scoring (A: one decision per hop, held in between), integer export, `IntDWN` (re-scores a saved integer model on the GPU, reading each LUT input at its own delay), the W5b kinds (F: flat over a delay subset, trained on windows and streamed per sample; D; C′), `TapDecay`, and the W5d front end in every model (envelope and speed bits for the DWNs, extra input channels for the CNN). A GPU self-check covers all of it.
   - `pu.py`: Paderborn download (official server, Zenodo mirror as an MD5-checked fallback), RAR extraction, `vibration_1` loading and checks, decimation to 16 kHz, bearing-wise folds and PU evaluation streams.
 - `notebooks/` holds the exact notebooks that were run on Colab:
   - `paper2_w1_setup_cwru_v1_1.ipynb`: Week 1, first version.
@@ -55,7 +62,8 @@ The Verilog generator and the board results come later.
   - `paper2_w5a_rescore.ipynb`: Week 5a, re-scoring of the Week 4 models under evaluation v1.3. T4 GPU, about 1½ h, no training.
   - `paper2_w5b_taps.ipynb`: Week 5b, the tap comparison (27 trained runs + 6 re-scored). T4 GPU, about 4 h, resumable.
   - `paper2_w5c_v14.ipynb`: Week 5c, all 57 model–mode pairs re-scored under v1.4. T4 GPU, about 1 h.
-- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py`, `build_w5a_notebook.py`, `build_w5b_notebook.py` and `build_w5c_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
+  - `paper2_w5d_physics.ipynb`: Week 5d, the physics front end, artificial-damage training, the fault-period test and learned per-layer taps (27 runs). T4 GPU, about 4–4½ h, resumable.
+- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py`, and `build_w5a_notebook.py` to `build_w5d_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
 - `tests/`:
   - `run_local_test.py`: end-to-end data and protocol test on synthetic CWRU-shaped files.
   - `test_notebook_glue.py`: runs the Week 1 notebook's non-Colab cells.
@@ -67,6 +75,7 @@ The Verilog generator and the board results come later.
   - `test_w5a_glue.py`: runs every Week 5a notebook cell on the Week 4 test output, including the exact reproduction of every Week 4 result.
   - `test_w5b_glue.py`: runs every Week 5b notebook cell on the Week 4 test output with tiny models (33 runs, decision rule, figure, report).
   - `test_w5c_glue.py`: runs every Week 5c notebook cell on the Week 5b test output (57 scorings, both tasks, comparisons, figures, report).
+  - `test_w5d_glue.py`: runs every Week 5d notebook cell on the Week 5c test output plus synthetic artificial-damage bearings (27 runs, 9 references, two of them scored by the notebook itself, Q1–Q5, period tests, figures, report).
 
 ## Data
 Neither data set is stored here; the notebooks download them.
@@ -81,7 +90,7 @@ Neither data set is stored here; the notebooks download them.
 - KAt-DataCenter, Paderborn University (Lessmeier et al., PHME 2016), licence CC BY-NC 4.0.
 - Classes: healthy (K001–K006), inner race (KI04, KI14, KI16, KI17, KI18, KI21) and outer race (KA04, KA15, KA16, KA22, KA30), all real damage from accelerated lifetime tests. The combined-damage bearings KB23, KB24 and KB27 are excluded.
 - 3 bearing-wise folds (`pu.FOLD_TEST`): every bearing, healthy ones included, is tested exactly once. Validation uses one other bearing per class.
-- The 12 artificially damaged bearings are prepared for optional extra training data only.
+- The 12 artificially damaged bearings are used only as extra training data (from Week 5d, in the `-art` runs), never for validation or test.
 - `vibration_1` is decimated from 64 kHz to 16 kHz with the same filter for every class.
 - Each evaluation episode keeps one operating condition, and its control splices join different bearings.
 
@@ -116,6 +125,7 @@ python tests/test_w4_glue.py
 python tests/test_w5a_glue.py
 python tests/test_w5b_glue.py
 python tests/test_w5c_glue.py
+python tests/test_w5d_glue.py
 ```
 
 ## License

@@ -448,6 +448,8 @@ def write_synthetic_mat(path, stem, x, var=None):
 
 
 def self_test(verbose=True):
+    from . import pilot_np
+    assert pilot_np.PU_CONDITIONS == CONDITIONS and pilot_np.speed_bit(CONDITIONS.index("N09_M07_F10")) == 1
     import tempfile
     rng = np.random.default_rng(0)
     # 1. folds: every healthy and real bearing tested once; no leakage; one val bearing/class

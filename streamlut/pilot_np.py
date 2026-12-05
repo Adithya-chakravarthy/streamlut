@@ -15,6 +15,7 @@ Cost model (pilot estimate; the Verilog generator in a later week makes it exact
 """
 from __future__ import annotations
 
+import json
 import math
 
 import numpy as np
@@ -143,6 +144,89 @@ def marginal_tap_costs_fast(used, delays):
     return add, save
 
 
+# Paderborn's 6203 bearing: 8 balls, ball 6.75 mm, pitch circle about 28.5 mm, contact angle 0.
+# Characteristic periods in samples at 16 kHz (BPFO = 4 (1 - d/D) f_r, BPFI = 4 (1 + d/D) f_r).
+def fault_periods(fs=16000, n_balls=8, ball=6.75, pitch=28.5, rpms=(1500, 900)):
+    r = ball / pitch
+    out = {}
+    for rpm in rpms:
+        fr = rpm / 60.0
+        out[f"BPFO@{rpm}"] = fs / (n_balls / 2 * (1 - r) * fr)
+        out[f"BPFI@{rpm}"] = fs / (n_balls / 2 * (1 + r) * fr)
+    return out
+
+
+def _period_centers(R, fs=16000, scale=1.0, k_max=7):
+    return sorted({k * p * scale for p in fault_periods(fs).values() for k in range(1, k_max + 1)
+                   if k * p * scale <= R - 1})
+
+
+def _in_windows(d, centers, tol):
+    d = np.asarray(d, np.float64)
+    c = np.asarray(centers, np.float64)
+    return (np.abs(d[:, None] - c[None, :]) <= tol * c[None, :]).any(1) if len(c) else np.zeros(len(d), bool)
+
+
+def _poisson_binomial_sf(k, probs):
+    """P(X >= k) for X a sum of independent Bernoulli(probs) (exact, by dynamic programming)."""
+    dist = np.zeros(len(probs) + 1)
+    dist[0] = 1.0
+    for q in probs:
+        dist[1:] = dist[1:] * (1 - q) + dist[:-1] * q
+        dist[0] *= (1 - q)
+    return float(dist[int(k):].sum())
+
+
+def period_alignment(delays, R, tol=0.03, fs=16000, local=0.2):
+    """Pre-registered W5d test (Q3): are learned delays closer to the bearing's fault periods
+    than chance? hits = distinct delays (> 0) within +-tol of a multiple of a fault period
+    (BPFO/BPFI at 1,500 and 900 rpm, up to R-1). Two nulls:
+      uniform - each delay is uniform on 1..R-1 (binomial);
+      local   - each delay d is uniform on its own neighbourhood d(1 +- local) (Poisson-binomial).
+    The local null keeps the scale of the learned delays (models and TapDecay prefer some
+    ranges; long delays fall in a window more often), so only the fine alignment is tested.
+    The pre-registered p-value is p_local."""
+    from scipy.stats import binom
+    centers = _period_centers(R, fs)
+    ds = sorted({int(d) for d in delays if int(d) > 0})
+    allv = np.arange(1, R)
+    inside_all = _in_windows(allv, centers, tol)
+    hits = int(_in_windows(ds, centers, tol).sum()) if ds else 0
+    p0 = float(inside_all.mean())
+    q = []
+    for d in ds:
+        lo, hi = max(1, int(np.floor(d * (1 - local)))), min(R - 1, int(np.ceil(d * (1 + local))))
+        q.append(float(inside_all[lo - 1:hi].mean()))
+    return dict(n=len(ds), hits=hits, share=hits / max(len(ds), 1), expected=p0,
+                p=float(binom.sf(hits - 1, len(ds), p0)) if ds else float("nan"),
+                expected_local=float(np.mean(q)) if q else float("nan"),
+                p_local=_poisson_binomial_sf(hits, q) if ds else float("nan"),
+                probs_local=q, delays=ds, centers=[round(c, 1) for c in centers])
+
+
+def period_alignment_pooled(delay_sets, R, tol=0.03, fs=16000, local=0.2):
+    """period_alignment over several models (one delay set per fold), pooled: hits and n are
+    summed and the nulls combine every delay's probability."""
+    from scipy.stats import binom
+    parts = [period_alignment(ds, R, tol, fs, local) for ds in delay_sets]
+    n, hits = sum(x["n"] for x in parts), sum(x["hits"] for x in parts)
+    q = [v for x in parts for v in x["probs_local"]]
+    p0 = parts[0]["expected"] if parts else float("nan")
+    return dict(n=n, hits=hits, share=hits / max(n, 1), expected=p0,
+                p=float(binom.sf(hits - 1, n, p0)) if n else float("nan"),
+                expected_local=float(np.mean(q)) if q else float("nan"),
+                p_local=_poisson_binomial_sf(hits, q) if n else float("nan"),
+                per_set=[{k: v for k, v in x.items() if k not in ("probs_local", "centers")} for x in parts])
+
+
+def period_profile(delays, R, scales, tol=0.03, fs=16000):
+    """Share of distinct delays (> 0) within +-tol of the fault-period multiples scaled by s,
+    for every s in scales (a peak at s = 1 means the delays track the true periods)."""
+    ds = sorted({int(d) for d in delays if int(d) > 0})
+    return [float(_in_windows(ds, _period_centers(R, fs, s), tol).mean()) if ds else float("nan")
+            for s in scales]
+
+
 def group_tau(group_size):
     """GroupSum temperature: sqrt(group)/3, which is 1/0.3 for 100 LUTs per class (torch-dwn README)."""
     return math.sqrt(group_size) / 3.0
@@ -173,25 +257,36 @@ def balanced_mapping(in_size, out_size, n=LUT_INPUTS, rng=None):
 class CropSampler:
     """Class-balanced random crops (int16 codes) from training recordings; label = class."""
 
-    def __init__(self, recs_by_class, crop_len, per_class, seed=0):
-        self.recs = {c: [r for r in rs if len(r) >= crop_len] for c, rs in recs_by_class.items()}
+    def __init__(self, recs_by_class, crop_len, per_class, seed=0, side_by_class=None):
+        """side_by_class: optional per-recording bit (the speed), in the same order as the
+        recordings; then batch() also returns it, one value per crop."""
+        side = side_by_class or {c: [0] * len(rs) for c, rs in recs_by_class.items()}
+        self.recs, self.side = {}, {}
+        for c, rs in recs_by_class.items():
+            keep = [i for i, r in enumerate(rs) if len(r) >= crop_len]
+            self.recs[c] = [rs[i] for i in keep]
+            self.side[c] = [int(side[c][i]) for i in keep]
         missing = [c for c, rs in self.recs.items() if not rs]
         if missing:
             raise ValueError(f"no recording long enough for classes {missing}")
         self.classes = sorted(self.recs)
         self.crop_len, self.per_class = crop_len, per_class
+        self.with_side = side_by_class is not None
         self.rng = np.random.default_rng(seed)
 
     def batch(self):
-        X, Y = [], []
+        X, Y, S = [], [], []
         for c in self.classes:
             rs = self.recs[c]
             for _ in range(self.per_class):
-                r = rs[int(self.rng.integers(len(rs)))]
+                i = int(self.rng.integers(len(rs)))
+                r = rs[i]
                 s = int(self.rng.integers(0, len(r) - self.crop_len + 1))
                 X.append(r[s:s + self.crop_len])
                 Y.append(c)
-        return np.stack(X).astype(np.int16), np.asarray(Y, np.int64)
+                S.append(self.side[c][i])
+        out = (np.stack(X).astype(np.int16), np.asarray(Y, np.int64))
+        return out + (np.asarray(S, np.int64),) if self.with_side else out
 
 
 def chunk_plan(T, chunk, R):
@@ -232,10 +327,109 @@ def lut_eval_np(bits, mapping, table, msb_first=False):
     return np.asarray(table)[np.arange(mapping.shape[0])[None, :], addr].astype(np.uint8)
 
 
-def dwn_forward_np(export, codes):
+# ---- Front end (W5d, 5 Dec): which bits the first layer may read ----
+# raw: thermometer bits of the 12-bit code (as before). env: thermometer bits of a multiplier-
+# free envelope, e[t] = sum_{j<16} |x[t-j] - x[t-j-1]| (1 ms at 16 kHz; impacts stand out).
+# speed: one bit, 1 at 900 rpm (Paderborn's N09 condition), 0 at 1,500 rpm. The history before
+# a stream (or crop) is zeros everywhere; models drop the first env_len samples, so every bit
+# they read has a full envelope history and chunked streaming stays exact.
+ENV_LEN = 16
+FE_RAW = dict(raw=True, env=False, speed=False, env_len=ENV_LEN)
+FE_PHYS = dict(raw=True, env=True, speed=True, env_len=ENV_LEN)
+
+
+def fe_norm(fe=None):
+    out = dict(FE_RAW)
+    out.update(fe or {})
+    return {k: (int(v) if k == "env_len" else bool(v)) for k, v in out.items()}
+
+
+def fe_skip(fe=None):
+    fe = fe_norm(fe)
+    return fe["env_len"] if fe["env"] else 0
+
+
+def fe_n_src(fe, n_bits):
+    fe = fe_norm(fe)
+    return n_bits * (int(fe["raw"]) + int(fe["env"])) + int(fe["speed"])
+
+
+def envelope_np(codes, env_len=ENV_LEN):
+    """e[t] = sum_{j=0}^{env_len-1} |x[t-j] - x[t-j-1]| with zeros before the first sample."""
+    a = np.abs(np.diff(np.asarray(codes, np.int64), prepend=0))
+    c = np.cumsum(a)
+    e = c.copy()
+    e[env_len:] -= c[:-env_len]
+    return e
+
+
+def source_bits_np(codes, fe, thr, thr_env=None, speed=0):
+    """(L, n_src) of 0/1: raw thermometer bits, envelope thermometer bits, speed bit."""
+    fe = fe_norm(fe)
+    x = np.asarray(codes)
+    parts = []
+    if fe["raw"]:
+        parts.append(x[:, None] > np.asarray(thr)[None, :])
+    if fe["env"]:
+        e = envelope_np(x, fe["env_len"]).astype(np.float32)
+        parts.append(e[:, None] > np.asarray(thr_env, np.float32)[None, :])
+    if fe["speed"]:
+        parts.append(np.full((len(x), 1), bool(speed)))
+    return np.concatenate(parts, axis=1).astype(np.uint8)
+
+
+PU_CONDITIONS = ("N15_M07_F10", "N09_M07_F10", "N15_M01_F10", "N15_M07_F04")   # = pu.CONDITIONS
+
+
+def speed_bit(cond):
+    """1 at 900 rpm (condition N09_...), else 0; cond is the condition name or its index in
+    pu.CONDITIONS (copied here so that the CWRU notebooks need no pu.py; pu's self-test checks it)."""
+    name = PU_CONDITIONS[int(cond)] if not isinstance(cond, str) else cond
+    return int(name.startswith("N09"))
+
+
+def static_sources(fe, n_src):
+    """Source bits of the first layer that are constant over a stream (the speed bit): every
+    delay of them is the same register, so their taps need no delay line."""
+    return (int(n_src) - 1,) if fe_norm(fe)["speed"] else ()
+
+
+def source_group(fe, n_bits):
+    """First-layer source indices per group: raw, env, speed."""
+    fe = fe_norm(fe)
+    out, i = {}, 0
+    for g in ("raw", "env"):
+        if fe[g]:
+            out[g] = list(range(i, i + n_bits))
+            i += n_bits
+    if fe["speed"]:
+        out["speed"] = [i]
+    return out
+
+
+def tap_delays(export, group="raw"):
+    """Distinct delays (> 0) at which the first layer reads the bits of one source group."""
+    L = export["layers"][0]
+    fe = fe_norm(export.get("fe"))
+    nb = len(np.asarray(export["thr"]))
+    idx = set(source_group(fe, nb).get(group, []))
+    taps = taps_from_pool(L["mapping"], L["delays"], L["n_src"])
+    return sorted({d for c, ds in taps.items() if c in idx for d in ds if d > 0})
+
+
+# The envelope's own hardware (pilot estimate): first difference (13 LUT), |.| (14), running sum
+# over 16 samples (add the new term, subtract the oldest: 18), its 16-deep delay line (13 SRL),
+# and one comparator per envelope threshold that the network reads (16-bit value vs a constant:
+# about 6 LUTs on the carry chain). The raw thermometer comparators are common to every DWN
+# and, as before, not counted.
+FE_COST = dict(env=dict(lut=45, srl=13, cmp_lut=6))
+
+
+def dwn_forward_np(export, codes, speed=0):
     """Integer reference of a streamed DWN (A' or C): codes (L,) -> popcounts per class,
     shape (L - R + 1, n_classes). The torch model's scores are these popcounts / tau."""
-    h = (np.asarray(codes)[:, None] > np.asarray(export["thr"])[None, :]).astype(np.uint8)
+    fe = export.get("fe")
+    h = source_bits_np(codes, fe, export["thr"], export.get("thr_env"), speed)[fe_skip(fe):]
     for L in export["layers"]:
         delays = tuple(int(d) for d in L["delays"])
         if delays != (0,):
@@ -248,7 +442,10 @@ def dwn_forward_np(export, codes):
 def save_export(path, export):
     flat = {"thr": np.asarray(export["thr"], np.float32), "n_layers": len(export["layers"]),
             "n_classes": int(export["n_classes"]), "tau": float(export["tau"]),
-            "msb_first": bool(export["msb_first"]), "R": int(export["R"])}
+            "msb_first": bool(export["msb_first"]), "R": int(export["R"]),
+            "fe": json.dumps(fe_norm(export.get("fe")))}
+    if export.get("thr_env") is not None:
+        flat["thr_env"] = np.asarray(export["thr_env"], np.float32)
     for i, L in enumerate(export["layers"]):
         flat[f"L{i}_delays"] = np.asarray(L["delays"], np.int32)
         flat[f"L{i}_n_src"] = int(L["n_src"])
@@ -268,7 +465,9 @@ def load_export(path):
                            table=np.unpackbits(z[f"L{i}_table"], axis=1)[:, :nb],
                            width=int(z[f"L{i}_mapping"].shape[0])))
     return dict(thr=z["thr"], layers=layers, n_classes=int(z["n_classes"]), tau=float(z["tau"]),
-                msb_first=bool(z["msb_first"]), R=int(z["R"]))
+                msb_first=bool(z["msb_first"]), R=int(z["R"]),
+                fe=fe_norm(json.loads(str(z["fe"]))) if "fe" in z.files else fe_norm(),
+                thr_env=z["thr_env"] if "thr_env" in z.files else None)
 
 
 # ----------------------------------------------------------------------------- cost model
@@ -295,12 +494,13 @@ def chain_cost(delays):
     return ffs, srls, max(ds)
 
 
-def taps_from_pool(mapping, delays, n_src):
-    """Pool slot k*n_src + c = (source c, delay delays[k]) -> {source: set(delays)}."""
+def taps_from_pool(mapping, delays, n_src, static=()):
+    """Pool slot k*n_src + c = (source c, delay delays[k]) -> {source: set(delays)}. Static
+    sources (static_sources) are read at delay 0 whatever the slot."""
     taps = {}
     for p in np.unique(np.asarray(mapping).ravel()):
         k, c = divmod(int(p), n_src)
-        taps.setdefault(c, set()).add(int(delays[k]))
+        taps.setdefault(c, set()).add(0 if c in static else int(delays[k]))
     return taps
 
 
@@ -313,27 +513,41 @@ def taps_cost(taps):
     return dict(ff=ff, srl=srl, bit_steps=bit_steps, n_taps=n_taps)
 
 
-def dwn_cost(layers):
+def dwn_cost(layers, fe=None):
     """layers: dicts with 'mapping' (out, n) pool indices, 'delays', 'n_src' and 'width'."""
+    fe = fe_norm(fe)
     lut_nodes = int(sum(L["width"] for L in layers))
     head = int(layers[-1]["width"])
     st = dict(ff=0, srl=0, bit_steps=0, n_taps=0)
-    for L in layers:
-        c = taps_cost(taps_from_pool(L["mapping"], L["delays"], L["n_src"]))
+    env_used = 0
+    for i, L in enumerate(layers):
+        taps = taps_from_pool(L["mapping"], L["delays"], L["n_src"],
+                              static_sources(fe, L["n_src"]) if i == 0 else ())
+        c = taps_cost(taps)
         for k in st:
             st[k] += c[k]
-    return dict(kind="dwn", lut_nodes=lut_nodes, head_luts=head, **st,
-                over_srl_cap=bool(st["srl"] > SRL_CAP), lut_eq=lut_nodes + head + st["srl"])
+        if i == 0 and fe["env"]:
+            nb = (int(L["n_src"]) - int(fe["speed"])) // (int(fe["raw"]) + 1)
+            env_used = len(set(taps) & set(source_group(fe, nb)["env"]))
+    fe_luts = fe_srl = 0
+    if env_used:
+        fe_luts = FE_COST["env"]["lut"] + FE_COST["env"]["cmp_lut"] * env_used
+        fe_srl = FE_COST["env"]["srl"]
+    st["srl"] += fe_srl
+    return dict(kind="dwn", lut_nodes=lut_nodes, head_luts=head, **st, fe_luts=fe_luts,
+                env_bits_used=env_used, over_srl_cap=bool(st["srl"] > SRL_CAP),
+                lut_eq=lut_nodes + head + fe_luts + st["srl"])
 
 
-def cnn_cost(channels, dilations=DILATIONS, n_classes=N_CLASSES, in_bits=12, act_bits=8):
-    """Parameters, multiply-accumulates per sample and history bits of the causal CNN."""
+def cnn_cost(channels, dilations=DILATIONS, n_classes=N_CLASSES, in_bits=12, act_bits=8, in_ch=1):
+    """Parameters, multiply-accumulates per sample and history bits of the causal CNN. in_ch:
+    input channels (1 raw; W5d's front end adds the envelope (16-bit) and the speed bit)."""
     params = macs = hist = 0
-    c_in = 1
+    c_in = int(in_ch)
     for i, d in enumerate(dilations):
         params += c_in * channels * 3 + channels
         macs += c_in * channels * 3
-        hist += c_in * 2 * d * (in_bits if i == 0 else act_bits)
+        hist += (in_bits + (16 if c_in > 1 else 0) if i == 0 else c_in * act_bits) * 2 * d
         c_in = channels
     params += channels * n_classes + n_classes
     macs += channels * n_classes
@@ -970,6 +1184,44 @@ def self_test(verbose=True):
         a1, s1 = marginal_tap_costs(uu, dl)
         a2, s2 = marginal_tap_costs_fast(uu, dl)
         assert np.array_equal(a1, a2) and np.array_equal(s1, s2), trial
+    e = envelope_np(np.array([0, 3, 1, 1, -2], np.int16), env_len=2)
+    assert e.tolist() == [0, 3, 5, 2, 3]                       # |d| = 0,3,2,0,3; sums of 2
+    sb = source_bits_np(np.array([5, -5, 9]), FE_PHYS, np.array([0.5]), np.array([2.5]), speed=1)
+    assert sb.tolist() == [[1, 1, 1], [0, 1, 1], [1, 1, 1]] and fe_n_src(FE_PHYS, 32) == 65
+    assert fe_skip(FE_RAW) == 0 and fe_skip(FE_PHYS) == 16 and speed_bit("N09_M07_F10") == 1 and speed_bit(0) == 0
+    fp = fault_periods()
+    assert 205 < fp["BPFO@1500"] < 212 and 127 < fp["BPFI@1500"] < 131 and 345 < fp["BPFO@900"] < 352
+    pa = period_alignment([129, 209, 418, 300], 683)
+    assert pa["n"] == 4 and pa["hits"] == 3 and 0 < pa["expected"] < 1 and 0 <= pa["p_local"] <= 1
+    assert abs(_poisson_binomial_sf(2, [0.5, 0.5, 0.5]) - 0.5) < 1e-12 and _poisson_binomial_sf(0, [0.3]) == 1.0
+    from scipy.stats import binom as _binom
+    assert abs(_poisson_binomial_sf(3, [0.2] * 10) - _binom.sf(2, 10, 0.2)) < 1e-12
+    allp = period_alignment(range(1, 683), 683)               # every delay: exactly the uniform rate
+    assert allp["share"] == allp["expected"] and allp["p"] > 0.4
+    cen = _period_centers(683)
+    on = [int(round(c)) for c in cen]
+    off = [int(round(c * 1.12)) for c in cen if c * 1.12 < 682]
+    assert period_alignment(on, 683)["p_local"] < 0.01 < period_alignment(off, 683)["p_local"]
+    pp = period_alignment_pooled([on, off], 683)
+    po, pf = period_alignment(on, 683), period_alignment(off, 683)
+    assert pp["n"] == po["n"] + pf["n"] and pp["hits"] == po["hits"] + pf["hits"] and po["hits"] == po["n"]
+    prof = period_profile(on, 683, (0.9, 1.0, 1.1))
+    assert prof[1] == 1.0 and prof[0] < 1 and prof[2] < 1
+    # static speed bit: its taps are free; envelope comparators are charged per used bit
+    m0 = np.array([[0, 64, 64 + 65, 33, 65 + 33, 2 * 65 + 64]])   # (out 1, n 6) slots of 3 delays x 65 sources
+    lay = [dict(mapping=m0, delays=(0, 40, 90), n_src=65, width=3), dict(mapping=np.zeros((3, 6), int), delays=(0,), n_src=3, width=3)]
+    cst = dwn_cost(lay, fe=FE_PHYS)
+    assert cst["env_bits_used"] == 1 and cst["fe_luts"] == FE_COST["env"]["lut"] + FE_COST["env"]["cmp_lut"]
+    assert cst["srl"] == FE_COST["env"]["srl"] + chain_cost({40})[1] and cst["n_taps"] == 1   # bit 33 @ 40; speed @ 0
+    assert dwn_cost(lay[:1] * 0 + [dict(lay[0], mapping=np.array([[0, 1, 2, 3, 4, 5]]))] + lay[1:], fe=FE_PHYS)["fe_luts"] == 0
+    assert source_group(FE_PHYS, 32) == dict(raw=list(range(32)), env=list(range(32, 64)), speed=[64])
+    ex_t = dict(thr=np.zeros(32), fe=FE_PHYS, layers=[dict(mapping=m0, delays=np.array([0, 40, 90]), n_src=65)])
+    assert tap_delays(ex_t, "env") == [40] and tap_delays(ex_t, "raw") == [] and tap_delays(ex_t, "speed") == [40, 90]
+    assert cnn_cost(16, in_ch=3)["macs_per_sample"] == cnn_cost(16)["macs_per_sample"] + 2 * 16 * 3
+    cs = CropSampler({0: [np.arange(50)], 1: [np.arange(60), np.arange(10)]}, 20, 2, seed=0,
+                     side_by_class={0: [1], 1: [0, 1]})
+    xb, yb, sb2 = cs.batch()
+    assert xb.shape == (4, 20) and sb2.tolist() == [1, 1, 0, 0]
     z = ema(np.ones((50, 2), np.float32), 2)
     assert np.isclose(z[0, 0], 0.25) and np.isclose(z[1, 0], 0.4375) and ema(z, 0) is not None
     sb = binary_scores(np.array([[3, 1, 5], [4, 2, 1]], np.float32))

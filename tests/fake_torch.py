@@ -24,6 +24,12 @@ class Tensor(np.ndarray):
     def float(self):
         return np.asarray(self, np.float32).view(Tensor)
 
+    def abs(self):
+        return np.abs(np.asarray(self)).view(Tensor)
+
+    def cumsum(self, dim=0):
+        return np.cumsum(np.asarray(self), axis=dim).view(Tensor)
+
     def long(self):
         return np.asarray(self, np.int64).view(Tensor)
 
@@ -301,8 +307,11 @@ def install():
     torch.from_numpy = lambda a: _t(a)
     torch.arange = lambda *a, dtype=None, device=None: _t(np.arange(*a), dtype)
     torch.eye = lambda n, device=None, dtype=None: _t(np.eye(n, dtype=np.float32), dtype)
-    torch.zeros = lambda *s, device=None, dtype=None: _t(np.zeros(s, np.float32), dtype)
+    torch.zeros = lambda *s, device=None, dtype=None: _t(np.zeros(s[0] if len(s) == 1 and isinstance(s[0], tuple) else s,
+                                                               np.float32), dtype)
     torch.cat = lambda ts, dim=0: _t(np.concatenate([np.asarray(t) for t in ts], axis=dim))
+    torch.stack = lambda ts, dim=0: _t(np.stack([np.asarray(t) for t in ts], axis=dim))
+    torch.full = lambda size, value, dtype=None, device=None: _t(np.full(size, value), dtype)
     torch.relu = lambda x: _t(np.maximum(np.asarray(x), 0))
     torch.no_grad = _NoGrad
 
