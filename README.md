@@ -6,10 +6,11 @@ Code for a planned IEEE Embedded Systems Letters submission.
 
 **Status:**
 - **Week 1 (done):** the CWRU data pipeline and the frozen evaluation protocol.
-- **Week 2 (running):** the CWRU pilot for gate G0, three model families:
+- **Week 2 (done):** the CWRU pilot for gate G0, three model families:
   - A′: a streamed flat DWN with taps at the input only;
   - C: StreamLUT with fixed dilated taps at every layer;
   - E: a causal dilated CNN with the same receptive field (683 samples).
+- **Week 3:** Paderborn (PU) data: download, checks, bearing-wise folds, 12-bit codes and evaluation streams.
 
 The Verilog generator and the board results come later.
 
@@ -25,23 +26,37 @@ The Verilog generator and the board results come later.
     - the LUT+SRL cost model;
     - the G0 evidence, with paired cluster-bootstrap CIs.
   - `models.py`: A′, C and E in PyTorch (torch-dwn), training, chunked stream scoring, integer export and a GPU self-check.
+  - `pu.py`: Paderborn download (official server, Zenodo mirror as an MD5-checked fallback), RAR extraction, `vibration_1` loading and checks, decimation to 16 kHz, bearing-wise folds and PU evaluation streams.
 - `notebooks/` holds the exact notebooks that were run on Colab:
   - `paper2_w1_setup_cwru_v1_1.ipynb`: Week 1, first version.
   - `paper2_w1_setup_cwru_v1_1b.ipynb`: Week 1, as run. It works without a GPU and uses protocol v1.1.
   - `paper2_w2_pilot_g0.ipynb`: Week 2, the pilot. It needs a T4 GPU and takes about 1–1.5 h.
-- `build_notebook.py` and `build_w2_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
+  - `paper2_w3_paderborn.ipynb`: Week 3, the Paderborn data. CPU only; 30–60 min, mostly download.
+- `build_notebook.py`, `build_w2_notebook.py` and `build_w3_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
 - `tests/`:
   - `run_local_test.py`: end-to-end data and protocol test on synthetic CWRU-shaped files.
   - `test_notebook_glue.py`: runs the Week 1 notebook's non-Colab cells.
   - `fake_torch.py`: a NumPy stand-in for torch and torch-dwn, for tests without a GPU.
   - `test_models_fake.py`: runs `models.py` on the stand-in.
   - `test_w2_glue.py`: runs every Week 2 notebook cell on the stand-in with tiny models.
+  - `test_w3_glue.py`: runs every Week 3 notebook cell against a fake download server with synthetic, PU-shaped archives, including the file quirks the checks must catch.
 
 ## Data
-- The notebooks download the CWRU bearing data from engineering.case.edu. It is not stored here.
+Neither data set is stored here; the notebooks download them.
+
+**CWRU (pilot):**
+- From engineering.case.edu.
 - Every class uses the 48 kHz drive-end files, decimated to 12 kHz with the same filter.
 - File 174 is excluded; `cwru.EXCLUDE` gives the reason.
 - Each fold holds out one fault size (after Hendriks et al., MSSP 169, 2022).
+
+**Paderborn (main benchmark):**
+- KAt-DataCenter, Paderborn University (Lessmeier et al., PHME 2016), licence CC BY-NC 4.0.
+- Classes: healthy (K001–K006), inner race (KI04, KI14, KI16, KI17, KI18, KI21) and outer race (KA04, KA15, KA16, KA22, KA30), all real damage from accelerated lifetime tests. The combined-damage bearings KB23, KB24 and KB27 are excluded.
+- 3 bearing-wise folds (`pu.FOLD_TEST`): every bearing, healthy ones included, is tested exactly once. Validation uses one other bearing per class.
+- The 12 artificially damaged bearings are prepared for optional extra training data only.
+- `vibration_1` is decimated from 64 kHz to 16 kHz with the same filter for every class.
+- Each evaluation episode keeps one operating condition, and its control splices join different bearings.
 
 ## Protocol versions
 - **v1.1:** frozen for Week 1. It set the episodes, the commit rule, the delay and false-alarm definitions, and the bootstrap.
@@ -50,6 +65,7 @@ The Verilog generator and the board results come later.
   2. It changes the operating-point fallback. When no validation setting is clean, the rule now takes the highest validation macro-F1. The v1.1 fallback took the fewest false alarms first, which could pick a setting that never commits.
 
   The stream settings are unchanged, so the Week 1 streams are reused.
+- **PU:** `pu.PROTOCOL` is v1.2 with fs = 16 kHz.
 
 ## Local tests (no GPU needed)
 ```
@@ -58,6 +74,7 @@ python tests/run_local_test.py
 python tests/test_notebook_glue.py
 python tests/test_models_fake.py
 python tests/test_w2_glue.py
+python tests/test_w3_glue.py
 ```
 
 ## License

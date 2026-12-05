@@ -30,13 +30,13 @@ def features(W):
     return np.column_stack([rms, peak, crest, ku, sk, dstd, band_e])
 
 
-def run_fold(codes, part, label_of, seed=0):
+def run_fold(codes, part, label_of, seed=0, n=2048, hop=1024):
     """codes: {fid: int16 array}; part: {'train','val','test': [fid]}; label_of: {fid: class}.
     Fixed hyperparameters (no tuning), trained on train + val, scored on test windows."""
     def xy(fids):
         X, Y = [], []
         for f in fids:
-            W = windows(codes[f])
+            W = windows(codes[f], n, hop)
             X.append(features(W))
             Y.append(np.full(len(W), label_of[f]))
         return np.vstack(X), np.concatenate(Y)

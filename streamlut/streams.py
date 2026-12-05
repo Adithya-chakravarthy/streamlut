@@ -136,24 +136,30 @@ def build_streams(pool, n_episodes, seed, fs, faults=("IR", "B", "OR"), **kw):
             for i in range(n_episodes)]
 
 
-def save_streams(path, episodes):
+def save_streams(path, episodes, classes=None):
+    """classes: class names in index order (default: CWRU's)."""
+    cls_idx = CLS_IDX if classes is None else {c: i for i, c in enumerate(classes)}
     lens = np.array([len(e["x"]) for e in episodes], np.int64)
     starts = np.concatenate([[0], np.cumsum(lens)[:-1]]).astype(np.int64)
     ev = np.array([(i, t, KIND[k], a, b) for i, e in enumerate(episodes)
                    for (t, k, a, b) in e["events"]], np.int64)
     src = np.array([(i, j, rid, s, n) for i, e in enumerate(episodes)
                     for j, (rid, s, n) in enumerate(e["sources"])], np.int64)
+    extra = {}
+    if all("cond" in e for e in episodes):
+        extra["cond"] = np.array([e["cond"] for e in episodes], np.int64)
     np.savez_compressed(path,
                         x=np.concatenate([e["x"] for e in episodes]),
                         y=np.concatenate([e["y"] for e in episodes]),
                         starts=starts, lens=lens, events=ev, sources=src,
-                        fault=np.array([CLS_IDX[e["fault"]] for e in episodes]),
-                        cluster=np.array([e["cluster"] for e in episodes], np.int64))
+                        fault=np.array([cls_idx[e["fault"]] for e in episodes]),
+                        cluster=np.array([e["cluster"] for e in episodes], np.int64), **extra)
 
 
-def load_streams(path):
+def load_streams(path, classes=None):
     d = np.load(path)
-    names = {v: k for k, v in CLS_IDX.items()}
+    names = ({v: k for k, v in CLS_IDX.items()} if classes is None
+             else {i: c for i, c in enumerate(classes)})
     kinds = {v: k for k, v in KIND.items()}
     ev, src = d["events"], d["sources"]
     eps = []
@@ -163,4 +169,6 @@ def load_streams(path):
         eps.append(dict(x=d["x"][s:s + n], y=d["y"][s:s + n], events=events,
                         fault=names[int(d["fault"][i])], sources=sources,
                         cluster=int(d["cluster"][i])))
+        if "cond" in d.files:
+            eps[-1]["cond"] = int(d["cond"][i])
     return eps

@@ -20,3 +20,6 @@ nbtest_root/
 /*.ipynb
 # Trained models (kept in Google Drive)
 *.pt
+
+# Local test output of tests/test_w3_glue.py
+w3test/
