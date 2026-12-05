@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Data and generated files (downloaded or rebuilt, never committed)
+data/
+*.mat
+*.npz
+synth_raw/
+nbtest_root/
+
+# Vivado / Vitis outputs (later weeks)
+.Xil/
+*.jou
+*.log
+*.str
+
+# Regenerated notebooks (builders write them to the repo root; notebooks/ holds the ones that were run)
+/*.ipynb
+# Trained models (kept in Google Drive)
+*.pt
+
+# Local test output of tests/test_w3_glue.py
+w3test/
+
+# Local test output of tests/test_w4_glue.py
+nbtest_root_w4/
