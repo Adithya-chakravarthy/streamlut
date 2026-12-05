@@ -141,11 +141,16 @@ class WindowDWN(StreamDWN):
     """Baseline A: flat DWN on a buffered window of `window` samples, one decision per `hop`."""
 
     def __init__(self, thresholds, window, hop, w1, w2, n_classes=pn.N_CLASSES, seed=0,
-                 n=pn.LUT_INPUTS):
-        # slot k*nbits + c = bit c of window position k (oldest first) = delay window-1-k
-        spec = [(tuple(range(window - 1, -1, -1)), w1, True), ((0,), w2, False)]
+                 n=pn.LUT_INPUTS, delays=None):
+        # slot k*nbits + c = bit c at delay delays[k]; by default every delay, oldest first
+        delays = (tuple(range(window - 1, -1, -1)) if delays is None
+                  else tuple(sorted({int(d) for d in delays}, reverse=True)))
+        if delays[0] != window - 1:
+            raise ValueError("the longest delay must be window - 1")
+        spec = [(delays, w1, True), ((0,), w2, False)]
         super().__init__(thresholds, spec, n_classes=n_classes, seed=seed, n=n)
         self.window, self.hop = int(window), int(hop)
+        self.offsets = np.asarray([window - 1 - d for d in delays], np.int64)   # within a window
 
     def forward(self, x):
         """x (B, L) codes -> scores (B, n_win, n_classes) of the windows ending at samples
@@ -153,9 +158,9 @@ class WindowDWN(StreamDWN):
         B, L = x.shape
         n_win = (L - self.window) // self.hop + 1
         idx = (torch.arange(n_win, device=x.device)[:, None] * self.hop
-               + torch.arange(self.window, device=x.device)[None, :])
-        h = (x[:, idx].float().unsqueeze(-1) > self.thr).float()        # (B, n_win, W, bits)
-        h = h.reshape(B, n_win, self.window * h.shape[-1])
+               + torch.as_tensor(self.offsets, device=x.device)[None, :])
+        h = (x[:, idx].float().unsqueeze(-1) > self.thr).float()        # (B, n_win, K, bits)
+        h = h.reshape(B, n_win, idx.shape[1] * h.shape[-1])
         for lut in self.luts:
             h = lut(h)
         Bn, T, C = h.shape
@@ -192,6 +197,19 @@ class IntDWN(nn.Module):
             addr = addr + h[..., m[:, j]].long() * (1 << ((self.n - 1 - j) if self.msb else j))
         return tab[torch.arange(tab.shape[0], device=tab.device), addr]
 
+    def lut_at(self, i, h, pos):
+        """Layer i evaluated at the samples pos of h (T, C) of 0/1, reading each LUT input at
+        its own delay directly (slot k*C + c -> channel c, delay delays[k]). -> (len(pos), out)."""
+        m, tab = getattr(self, f"map{i}"), getattr(self, f"tab{i}")
+        C = h.shape[-1]
+        d = torch.as_tensor(np.asarray(self.delays[i], np.int64), device=h.device)
+        addr = 0
+        for j in range(self.n):
+            k, c = m[:, j] // C, m[:, j] % C
+            v = h[pos[:, None] - d[k][None, :], c[None, :]]
+            addr = addr + v.long() * (1 << ((self.n - 1 - j) if self.msb else j))
+        return tab[torch.arange(tab.shape[0], device=tab.device), addr]
+
     def head(self, h):
         shape = tuple(h.shape)
         pc = h.reshape(*shape[:-1], self.n_classes, shape[-1] // self.n_classes).long().sum(-1)
@@ -199,22 +217,23 @@ class IntDWN(nn.Module):
 
     def forward(self, x):
         """Streamed, like StreamDWN.forward: x (B, L) -> scores (B, L - R + 1, n_classes)."""
-        h = self.bits(x)
-        for i, delays in enumerate(self.delays):
-            if delays != (0,):
-                h = temporal_pool(h, delays)
-            h = self.lut(i, h)
-        return self.head(h)
+        outs = []
+        for b in range(x.shape[0]):
+            h = self.bits(x[b])                                    # (L, bits)
+            for i, delays in enumerate(self.delays):
+                md = max(delays)
+                pos = torch.arange(md, h.shape[0], device=x.device)
+                h = self.lut_at(i, h, pos)                         # (T - md, out)
+            outs.append(self.head(h))
+        return torch.stack(outs) if len(outs) > 1 else outs[0].unsqueeze(0)
 
     def at(self, x, pos):
         """Window mode (baseline A): scores at samples pos of the 1-D codes x. The first layer
         is pooled at those samples only (slot k*bits + c = bit c, delay delays[k])."""
         if any(d != (0,) for d in self.delays[1:]):
             raise ValueError("window mode needs delay 0 after the first layer")
-        d0 = torch.as_tensor(np.asarray(self.delays[0], np.int64), device=x.device)
-        b = self.bits(x)
-        h = b[pos[:, None] - d0[None, :]].reshape(len(pos), -1)
-        for i in range(self.n_layers):
+        h = self.lut_at(0, self.bits(x), pos)
+        for i in range(1, self.n_layers):
             h = self.lut(i, h)
         return self.head(h)
 
@@ -250,9 +269,12 @@ def export_scores(model, codes, hop=None, chunk=16384, device="cuda"):
 
 
 def build(kind, size, thresholds, scale=1.0, seed=0, n_classes=pn.N_CLASSES, sizes=None,
-          hop=None):
-    """kind in {"A'", "A", "C", "E"}, size in {"S", "M"}; sizes defaults to pilot_np.SIZES
-    (CWRU, 4 classes), pilot_np.SIZES_PU for Paderborn (3 classes)."""
+          hop=None, delays=None):
+    """kind in {"A'", "A", "C", "E"} (W2/W4) or {"F", "D", "Cr"} (W5b), size in {"S", "M"};
+    sizes defaults to pilot_np.SIZES (CWRU, 4 classes), pilot_np.SIZES_PU for Paderborn.
+    F: flat DWN over the candidate delays `delays` (default: all), trained on windows at `hop`
+    like A and streamed per sample. D: C with 9 learnable candidate delays per layer.
+    Cr: C with fixed random taps (C')."""
     cfg = (sizes or pn.SIZES)[kind][size]
     torch.manual_seed(seed)
     R = pn.receptive_field()
@@ -262,8 +284,14 @@ def build(kind, size, thresholds, scale=1.0, seed=0, n_classes=pn.N_CLASSES, siz
     if kind == "A":
         return WindowDWN(thresholds, R, hop or R // 2, cfg["w1"], cfg["w2"],
                          n_classes=n_classes, seed=seed)
-    if kind == "C":
-        spec = [((0, d, 2 * d), w, True) for d, w in zip(pn.DILATIONS, cfg["widths"])]
+    if kind == "F":                       # flat, trained on windows like A, streamed per sample
+        return WindowDWN(thresholds, R, hop or R // 2, cfg["w1"], cfg["w2"], n_classes=n_classes,
+                         seed=seed, delays=delays)
+    if kind in ("C", "D", "Cr"):
+        rng = np.random.default_rng(20261205)  # C': the same random taps for every fold and seed
+        taps = {"C": lambda d: (0, d, 2 * d), "D": pn.d_candidates,
+                "Cr": lambda d: pn.random_taps(d, rng)}[kind]
+        spec = [(taps(d), w, True) for d, w in zip(pn.DILATIONS, cfg["widths"])]
         spec.append(((0,), cfg["head"], False))
         return StreamDWN(thresholds, spec, n_classes=n_classes, seed=seed)
     if kind == "E":
@@ -275,8 +303,42 @@ def n_params(model):
     return int(sum(p.numel() for p in model.parameters() if p.requires_grad))
 
 
+class TapDecay:
+    """W5b: marginal SRL-cost decay of the learnable mapping scores, applied after each
+    optimizer step (decoupled from Adam). Every `every` steps, from the current hard mapping:
+    an unused tap (delay, bit) is pushed down for every LUT input by the SRLs it would add, and
+    a tap in use is pushed down for its users by the SRLs saved if it were dropped, shared among
+    them. Shared taps, shared chains and segment-end taps are free (pilot_np.chain_cost). The
+    push per step is lam * (current learning rate) * cost; lam sets the accuracy-cost trade-off.
+    No push before step `start`, so the task shapes the mapping first."""
+
+    def __init__(self, model, lam, every=50, start=0):
+        self.lam, self.every, self.start, self.log = float(lam), int(every), int(start), []
+        self.layers = [(lut, tuple(spec[0]), lut.in_size // len(spec[0]))
+                       for lut, spec in zip(model.luts, model.spec) if lut.learnable()]
+
+    @torch.no_grad()
+    def __call__(self, step, lr):
+        if not self.lam or step % self.every or step < self.start:
+            return
+        srl = 0
+        for lut, delays, n_src in self.layers:
+            W = lut.layer.mapping.weights
+            idx = W.argmax(dim=0)
+            users = np.bincount(idx.cpu().numpy(), minlength=W.shape[0])
+            add, save = pn.marginal_tap_costs_fast((users > 0).reshape(len(delays), n_src), delays)
+            k = self.lam * lr * self.every
+            W -= torch.as_tensor(k * add.reshape(-1), device=W.device, dtype=W.dtype)[:, None]
+            per_user = save.reshape(-1) / np.maximum(users, 1)
+            W[idx, torch.arange(W.shape[1], device=W.device)] -= torch.as_tensor(
+                k * per_user, device=W.device, dtype=W.dtype)[idx]
+            taps = pn.taps_from_pool(idx.cpu().numpy().reshape(lut.out_size, lut.n), delays, n_src)
+            srl += pn.taps_cost(taps)["srl"]
+        self.log.append((int(step), int(srl)))
+
+
 def train_model(model, sampler, steps, lr, milestones=(0.6, 0.85), device="cuda",
-                log_every=100, seed=0, verbose=True):
+                log_every=100, seed=0, verbose=True, after_step=None):
     """Adam with step decay; cross-entropy at every output position of every crop.
     Returns the training curve [(step, mean loss over the last log_every steps)] and seconds."""
     torch.manual_seed(seed)
@@ -295,6 +357,8 @@ def train_model(model, sampler, steps, lr, milestones=(0.6, 0.85), device="cuda"
         opt.zero_grad(set_to_none=True)
         loss.backward()
         opt.step()
+        if after_step is not None:
+            after_step(step, opt.param_groups[0]["lr"])
         sched.step()
         run.append(float(loss.item()))
         if step % log_every == 0 or step == steps:
@@ -439,6 +503,13 @@ def self_check(device="cuda", verbose=True):
     x2[250:] = rng.integers(-400, 400, L - 250)
     assert np.allclose(window_scores(a, x2, device=device)[:250], s[:250])
     assert model_cost(a)["lut_eq"] > 0
+    # a flat model over a subset of delays: windows = the integer model at those samples
+    fsub = WindowDWN(thr, 37, 9, 48, 30, n_classes=3, delays=(36, 20, 9, 3, 0)).to(device).eval()
+    sf = window_scores(fsub, x, chunk_windows=7, device=device)
+    pcf = pn.dwn_forward_np(export_dwn(fsub, msb), x)
+    assert np.array_equal(np.rint(sf[pos] * fsub.tau).astype(np.int64), pcf[pos - 36])
+    assert np.array_equal(np.rint(stream_scores(IntDWN(export_dwn(fsub, msb)), x, chunk=150,
+                                                device=device)[36:] * fsub.tau).astype(np.int64), pcf)
     # saved integer models re-scored on the device equal the trained models
     ia = IntDWN(export_dwn(a, msb))
     assert np.array_equal(int_window_scores(ia, x, a.hop, chunk_windows=5, device=device), s)

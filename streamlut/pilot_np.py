@@ -42,7 +42,12 @@ SIZES_PU = {
           "M": dict(widths=(256, 256, 128, 64, 64), head=804)},
     "E": {"S": dict(channels=16), "M": dict(channels=32)},
 }
-TRAIN_PU = dict(TRAIN, steps=4000, n_classes=3, hop=341)   # hop = 683 // 2 (21 ms at 16 kHz)
+TRAIN_PU = dict(TRAIN, steps=4000, n_classes=3, hop=341)
+# W5b (5 Dec): flat models trained like A (windows at the hop) but streamed per sample (F), and the
+# deeper-tap ablation: learned candidates at every layer (D) and fixed random taps (Cr = C').
+SIZES_PU.update({"F": dict(SIZES_PU["A"]), "D": dict(SIZES_PU["C"]), "Cr": dict(SIZES_PU["C"])})
+W5B_K = (36, 96, 192)                    # fixed candidate-delay sets (36 = the W4 A' set)
+W5B_LAMBDA = (0.01, 0.04, 0.16, 0.64)    # marginal SRL-cost decay of the mapping scores   # hop = 683 // 2 (21 ms at 16 kHz)
 
 
 def receptive_field(dilations=DILATIONS):
@@ -54,6 +59,88 @@ def delays_a(R):
     base = (0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 40, 48, 56, 64, 80, 96,
             112, 128, 160, 192, 224, 256, 320, 384, 448, 512, 576, 640)
     return tuple(sorted({d for d in base if d < R - 1} | {R - 1}))
+
+
+def log_delays(K, R):
+    """K candidate delays from 0 to R-1, log-spaced (dense at short lags), all distinct."""
+    if K >= R:
+        return tuple(range(R))
+    num = K
+    while True:
+        d = sorted({int(round(v)) - 1 for v in np.geomspace(1, R, num)})
+        if len(d) >= K:
+            break
+        num += 1
+    if len(d) > K:                                  # keep 0 and R-1, thin the inside evenly
+        inner = d[1:-1]
+        keep = np.round(np.linspace(0, len(inner) - 1, K - 2)).astype(int)
+        d = [d[0]] + [inner[i] for i in keep] + [d[-1]]
+    return tuple(d)
+
+
+def d_candidates(d):
+    """D (learned taps at every layer): 9 candidate delays 0, d/4, ..., 2d at a layer of
+    dilation d (C uses 0, d, 2d)."""
+    return tuple(sorted({int(round(j * d / 4)) for j in range(9)}))
+
+
+def random_taps(d, rng):
+    """C' (fixed random taps): 0 and two distinct random delays in 1..2d (C: 0, d, 2d)."""
+    r = sorted(rng.choice(np.arange(1, 2 * d + 1), size=2, replace=False).tolist())
+    return (0, int(r[0]), int(r[1]))
+
+
+def marginal_tap_costs(used, delays):
+    """SRL LUTs added by each unused tap and saved by dropping each used tap, per (delay, source
+    bit), with the corrected chain_cost. used: bool (len(delays), n_src). Returns (add, saving),
+    both (len(delays), n_src); add is 0 for used taps and saving is 0 for unused ones."""
+    used = np.asarray(used, bool)
+    ds = [int(d) for d in delays]
+    add = np.zeros(used.shape, np.float32)
+    save = np.zeros(used.shape, np.float32)
+    for c in range(used.shape[1]):
+        taps = {ds[k] for k in np.flatnonzero(used[:, c])}
+        base = chain_cost(taps)[1]
+        for k, d in enumerate(ds):
+            if d <= 2:                              # flip-flops, no SRL
+                continue
+            if used[k, c]:
+                if sum(1 for k2 in np.flatnonzero(used[:, c]) if ds[k2] == d) == 1:
+                    save[k, c] = base - chain_cost(taps - {d})[1]
+            elif d not in taps:
+                add[k, c] = chain_cost(taps | {d})[1] - base
+    return add, save
+
+
+def marginal_tap_costs_fast(used, delays):
+    """marginal_tap_costs, vectorised per source bit (the same numbers; checked in the self-test)."""
+    used = np.asarray(used, bool)
+    d = np.asarray([int(x) for x in delays], np.int64)
+    add = np.zeros(used.shape, np.float32)
+    save = np.zeros(used.shape, np.float32)
+    long_ = d > 2
+    mid = long_ & (d % 32 != 0)
+    seg = np.where(mid, (d - 1) // 32, -1)
+    nseg_of = -(-d // 32)                                     # ceil(d / 32)
+    for c in range(used.shape[1]):
+        u = used[:, c]
+        tl = np.unique(d[u & long_])                          # distinct long taps
+        mx = int(tl.max()) if len(tl) else 0
+        nseg = -(-mx // 32)
+        mids = np.unique(d[u & mid])
+        n_s = np.bincount((mids - 1) // 32, minlength=max(nseg, 1) + 32)
+        # adding an unused long tap d
+        cand = (~u) & long_ & ~np.isin(d, tl)
+        seg_add = np.maximum(nseg_of - nseg, 0)
+        extra = np.where(mid, (n_s[np.clip(seg, 0, None)] >= 1) & (seg < nseg), False)
+        add[:, c] = np.where(cand, seg_add + extra, 0)
+        # dropping a used long tap d (only if no other candidate maps to the same delay)
+        cnt = np.array([np.count_nonzero(u & (d == x)) for x in d]) if len(tl) else np.zeros(len(d), int)
+        rest_max = np.array([int(tl[tl != x].max()) if np.any(tl != x) else 0 for x in d]) if len(tl) else np.zeros(len(d), int)
+        seg_save = np.where(d == mx, nseg - (-(-rest_max // 32)), 0)
+        extra_s = np.where(mid, n_s[np.clip(seg, 0, None)] >= 2, False)
+        save[:, c] = np.where(u & long_ & (cnt == 1), seg_save + extra_s, 0)
+    return add, save
 
 
 def group_tau(group_size):
@@ -825,6 +912,23 @@ def self_test(verbose=True):
     assert chain_cost([1, 2, 3]) == (2, 1, 3)
     shared = taps_from_pool(np.full((4, 6), 1 * 32 + 5), (0, 32), 32)    # 4 LUTs read (bit 5, 32)
     assert taps_cost(shared) == dict(ff=0, srl=1, bit_steps=32, n_taps=1)
+    assert log_delays(36, 683)[0] == 0 and log_delays(36, 683)[-1] == 682 and len(log_delays(96, 683)) == 96
+    assert len(set(log_delays(192, 683))) == 192 and log_delays(700, 683) == tuple(range(683))
+    assert d_candidates(1) == (0, 1, 2) and d_candidates(16) == tuple(range(0, 33, 4))
+    rt = random_taps(64, np.random.default_rng(0))
+    assert rt[0] == 0 and 0 < rt[1] < rt[2] <= 128 and random_taps(1, np.random.default_rng(0)) == (0, 1, 2)
+    u = np.zeros((4, 2), bool)
+    u[1, 0] = True                                       # bit 0 tapped at 40; delays (2, 40, 50, 64)
+    a_, s_ = marginal_tap_costs(u, (2, 40, 50, 64))
+    assert s_[1, 0] == 2 and a_[2, 0] == 1 and a_[3, 0] == 0 and a_[0, 0] == 0   # 50: 2nd mid tap; 64: Q31
+    assert a_[1, 1] == 2 and a_[3, 1] == 2 and s_[:, 1].sum() == 0
+    rng_t = np.random.default_rng(5)
+    for trial in range(30):                              # fast == reference on random tap sets
+        dl = tuple(sorted(rng_t.choice(np.arange(0, 300), size=40, replace=False).tolist()))
+        uu = rng_t.random((40, 3)) < rng_t.choice([0.05, 0.2, 0.6])
+        a1, s1 = marginal_tap_costs(uu, dl)
+        a2, s2 = marginal_tap_costs_fast(uu, dl)
+        assert np.array_equal(a1, a2) and np.array_equal(s1, s2), trial
     z = ema(np.ones((50, 2), np.float32), 2)
     assert np.isclose(z[0, 0], 0.25) and np.isclose(z[1, 0], 0.4375) and ema(z, 0) is not None
     sb = binary_scores(np.array([[3, 1, 5], [4, 2, 1]], np.float32))

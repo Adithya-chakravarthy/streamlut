@@ -223,6 +223,7 @@ def _cross_entropy(logits, y):
 class _Adam:
     def __init__(self, params, lr=1e-3):
         self.params, self.lr = list(params), lr
+        self.param_groups = [{"lr": lr}]
 
     def zero_grad(self, set_to_none=True):
         pass
@@ -298,7 +299,7 @@ def install():
     torch.as_tensor = lambda a, dtype=None, device=None: _t(a, dtype)
     torch.tensor = lambda a, dtype=None, device=None: _t(np.array(a), dtype)
     torch.from_numpy = lambda a: _t(a)
-    torch.arange = lambda n, dtype=None, device=None: _t(np.arange(n), dtype)
+    torch.arange = lambda *a, dtype=None, device=None: _t(np.arange(*a), dtype)
     torch.eye = lambda n, device=None, dtype=None: _t(np.eye(n, dtype=np.float32), dtype)
     torch.zeros = lambda *s, device=None, dtype=None: _t(np.zeros(s, np.float32), dtype)
     torch.cat = lambda ts, dim=0: _t(np.concatenate([np.asarray(t) for t in ts], axis=dim))

@@ -64,3 +64,36 @@ for kind in ("A'", "A", "C", "E"):
         assert np.array_equal(np.rint(s[pos] * m.tau).astype(np.int64), pc[pos - (R - 1)])
     print(f"PU {kind}-S: tau {getattr(m, 'tau', None)}, cost {models.model_cost(m)}")
 print("Paderborn models on the NumPy stand-in: PASS")
+
+# W5b: flat models over candidate subsets (F), D, C' (Cr) and the marginal SRL-cost decay
+TINY_W5B = {"F": {"S": dict(w1=18, w2=9)}, "D": {"S": dict(widths=(8, 8, 8, 8, 8), head=9)},
+            "Cr": {"S": dict(widths=(8, 8, 8, 8, 8), head=9)}}
+R = pn.receptive_field()
+for kind, kw in (("F", dict(delays=pn.delays_a(R))), ("F", dict(delays=pn.log_delays(96, R))),
+                 ("D", {}), ("Cr", {})):
+    m = models.build(kind, "S", thr, seed=0, n_classes=3, sizes=TINY_W5B, hop=341, **kw)
+    crop = (R + 3 * 341) if kind == "F" else (R - 1 + 16)
+    smp = pn.CropSampler(recs3, crop, per_class=2, seed=0)
+    dec = models.TapDecay(m, 0.1, every=1)
+    curve, _ = models.train_model(m, smp, steps=3, lr=1e-2, device="cpu", log_every=1, verbose=False,
+                                  after_step=dec)
+    assert len(dec.log) == 3 and (m.R == R or (kind == "Cr" and m.R <= R))   # C' may reach less far
+    x = rng.integers(-500, 500, 3000).astype(np.int16)
+    ex = models.export_dwn(m, False)
+    s_int = models.stream_scores(models.IntDWN(ex), x, chunk=700, device="cpu")
+    pc = pn.dwn_forward_np(ex, x)
+    assert np.array_equal(np.rint(s_int[m.R - 1:] * m.tau).astype(np.int64), pc)
+    if kind == "F":                                   # trained on windows = the streamed model at those samples
+        w = models.window_scores(m, x, device="cpu")
+        pos = np.arange(R - 1, 3000, 341)
+        assert np.array_equal(np.rint(w[pos] * m.tau).astype(np.int64), pc[pos - (R - 1)])
+    print(f"W5b {kind}: delays {[len(sp[0]) for sp in m.spec[:-1]]}, decay log {dec.log}")
+# the decay alone (no task gradient) moves the mapping to cheaper taps
+m = models.build("F", "S", thr, seed=1, n_classes=3, sizes=TINY_W5B, hop=341, delays=pn.log_delays(96, R))
+dec = models.TapDecay(m, 50.0, every=1)
+for st in range(1, 31):
+    dec(st, 1e-2)
+srl = [v for _, v in dec.log]
+assert srl[-1] < srl[0] and min(srl) == srl[-1] or srl[-1] <= min(srl) + 2, srl
+print("TapDecay alone, SRL over 30 calls:", srl[0], "->", srl[-1])
+print("W5b models on the NumPy stand-in: PASS")

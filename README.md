@@ -20,6 +20,10 @@ Code for a planned IEEE Embedded Systems Letters submission.
   - a running average of the class scores before the decision;
   - healthy vs damaged as the main Paderborn task, with 3 classes as the secondary task;
   - near-ties on validation go to the setting with the fewest false alarms.
+- **Week 5b:** the tap comparison. With A′'s flat network, do learned input delays beat tuned fixed delays at the same LUT+SRL?
+  - fixed sets of 36, 96 or 192 delays, tuned on validation;
+  - all 683 delays learned, with and without a marginal shift-register-cost push (`TapDecay`, four strengths);
+  - plus C′ (random taps) and D (learned taps at every layer) against C.
 
 The Verilog generator and the board results come later.
 
@@ -36,8 +40,9 @@ The Verilog generator and the board results come later.
     - the G0 evidence, with paired cluster-bootstrap CIs;
     - the Paderborn sizes (`SIZES_PU`, `TRAIN_PU`), paired model comparisons with fold-stratified cluster-bootstrap CIs, and the G0b evidence;
     - diagnostics at the operating point: short-lived vs persistent false alarms after control splices, and how each test bearing is classified;
-    - evaluation v1.3 (`evaluate_run_v13`): running average, healthy-vs-damaged scores and episodes, and the stability-aware operating point.
-  - `models.py`: A′, A, C and E in PyTorch (torch-dwn), training, chunked stream scoring (A: one decision per hop, held in between), integer export, `IntDWN` (re-scores a saved integer model on the GPU) and a GPU self-check.
+    - evaluation v1.3 (`evaluate_run_v13`): running average, healthy-vs-damaged scores and episodes, and the stability-aware operating point;
+    - candidate-delay sets (`log_delays`, `d_candidates`, `random_taps`) and per-tap marginal SRL costs (`marginal_tap_costs`).
+  - `models.py`: A′, A, C and E in PyTorch (torch-dwn), training, chunked stream scoring (A: one decision per hop, held in between), integer export, `IntDWN` (re-scores a saved integer model on the GPU, reading each LUT input at its own delay), the W5b kinds (F: flat over a delay subset, trained on windows and streamed per sample; D; C′), `TapDecay` and a GPU self-check.
   - `pu.py`: Paderborn download (official server, Zenodo mirror as an MD5-checked fallback), RAR extraction, `vibration_1` loading and checks, decimation to 16 kHz, bearing-wise folds and PU evaluation streams.
 - `notebooks/` holds the exact notebooks that were run on Colab:
   - `paper2_w1_setup_cwru_v1_1.ipynb`: Week 1, first version.
@@ -46,7 +51,8 @@ The Verilog generator and the board results come later.
   - `paper2_w3_paderborn.ipynb`: Week 3, the Paderborn data. CPU only; 30–60 min, mostly download.
   - `paper2_w4_paderborn_train.ipynb`: Week 4, Paderborn training of A′, A, C and E (24 runs, 4,000 steps each) and gate G0b. It needs a T4 GPU and took 4 h; it can be resumed.
   - `paper2_w5a_rescore.ipynb`: Week 5a, re-scoring of the Week 4 models under evaluation v1.3. T4 GPU, about 1½ h, no training.
-- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py` and `build_w5a_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
+  - `paper2_w5b_taps.ipynb`: Week 5b, the tap comparison (27 trained runs + 6 re-scored). T4 GPU, about 4 h, resumable.
+- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py`, `build_w5a_notebook.py` and `build_w5b_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
 - `tests/`:
   - `run_local_test.py`: end-to-end data and protocol test on synthetic CWRU-shaped files.
   - `test_notebook_glue.py`: runs the Week 1 notebook's non-Colab cells.
@@ -56,6 +62,7 @@ The Verilog generator and the board results come later.
   - `test_w3_glue.py`: runs every Week 3 notebook cell against a fake download server with synthetic, PU-shaped archives, including the file quirks the checks must catch.
   - `test_w4_glue.py`: runs every Week 4 notebook cell on the stand-in with tiny models, using the Week 3 test output.
   - `test_w5a_glue.py`: runs every Week 5a notebook cell on the Week 4 test output, including the exact reproduction of every Week 4 result.
+  - `test_w5b_glue.py`: runs every Week 5b notebook cell on the Week 4 test output with tiny models (33 runs, decision rule, figure, report).
 
 ## Data
 Neither data set is stored here; the notebooks download them.
@@ -99,6 +106,7 @@ python tests/test_w2_glue.py
 python tests/test_w3_glue.py
 python tests/test_w4_glue.py
 python tests/test_w5a_glue.py
+python tests/test_w5b_glue.py
 ```
 
 ## License
