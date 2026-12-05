@@ -83,18 +83,41 @@ for kind, src, tag in bn.cells():
             ns["DATA"][f]["test"] = ns["DATA"][f]["test"][:4]
 
 # the main loop again: every run must be skipped, not retrained
+main_src = next(src for _, src, _ in bn.cells() if src.startswith("# 8."))
+real_run_one = ns["run_one"]
 ns["run_one"] = lambda *a, **k: (_ for _ in ()).throw(AssertionError("a saved run was retrained"))
-exec(compile(next(src for _, src, _ in bn.cells() if src.startswith("# 8.")), "<rerun>", "exec"), ns)
+exec(compile(main_src, "<rerun>", "exec"), ns)
 assert len(ns["RUNS"]) == N_RUNS
+# a run saved without the diagnostics (an earlier notebook version) is run again, alone
+old_run = ROOT / "w4/runs/fold2_C-M.json"
+js = json.loads(old_run.read_text())
+js.pop("test_diag")
+old_run.write_text(json.dumps(js))
+calls = []
+ns["run_one"] = lambda *a, **k: calls.append(a) or real_run_one(*a, **k)
+exec(compile(main_src, "<rerun2>", "exec"), ns)
+assert calls == [(2, "C", "M")] and "test_diag" in json.loads(old_run.read_text())
 
 pn, models, protocol, pu = ns["pilot_np"], ns["models"], ns["protocol"], ns["pu"]
 rep = json.loads((ROOT / "w4/w4_report.json").read_text())
 assert rep["protocol_pu_hash"] == protocol.protocol_hash(pu.PROTOCOL) and len(rep["runs"]) == N_RUNS
 assert rep["data_version"] == pu.DATA_VERSION and rep["cfg"]["hop"] == 341
 assert {r["label"] for r in rep["runs"]} == {f"{k}-{s}" for k in ("A'", "A", "C", "E") for s in "SM"}
-assert set(rep["g0b"]) >= {"per_model", "best", "not_saturated", "ctrl_ok", "auto_pass"}
+assert set(rep["g0b"]) >= {"per_model", "best", "not_saturated", "no_splice_artefacts", "auto_pass"}
 assert len(rep["g0b"]["per_model"]) == 8 and rep["g0b"]["best"]["n_splices"] == 2 * 4 * 3
 assert len(rep["comparisons"]) == 6 and all(len(c["per_fold"]) == 3 for c in rep["comparisons"])
+for c in rep["comparisons"]:
+    lo, hi = c["pooled"]["ci"]["macro_f1"]
+    assert c["pooled"]["n_clusters"] == [len(set(r["clusters"])) for r in rep["runs"] if r["label"] == c["a"]]
+    assert lo <= c["pooled"]["point"]["macro_f1"] <= hi and abs(c["pooled"]["point"]["macro_f1"] - c["mean_diff"]["macro_f1"]) < 1e-9
+assert set(rep["model_cis"]) == {f"{k}-{s}" for k in ("A'", "A", "C", "E") for s in "SM"}
+for r in rep["runs"]:                          # the report alone allows any later re-analysis
+    assert len(r["episode_stats"]) == len(r["clusters"]) == 4 and len(r["test_diag"]["ctrl"]) == 8
+    assert set(r["test_diag"]["groups"]) <= set(ns["folds"][r["fold"]]["test"])
+    assert set(r["val_diag"]["groups"]) <= set(ns["folds"][r["fold"]]["val"])
+    assert all(not sp["across"] for sp in r["val_diag"]["ctrl"])     # validation: one bearing per class
+bt = ns["BEARINGS"]
+assert list(bt.index.names) == ["fold", "class", "bearing"] and bt.shape[1] == 8 and len(bt) >= 3
 assert [(c["a"], c["b"]) for c in rep["comparisons"]][:4] == [("A'-S", "E-S"), ("A'-M", "E-M"),
                                                               ("A'-S", "A-S"), ("A'-M", "A-M")]
 assert len(list((ROOT / "w4/runs").glob("*.json"))) == N_RUNS

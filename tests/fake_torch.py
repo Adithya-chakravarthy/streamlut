@@ -31,7 +31,11 @@ class Tensor(np.ndarray):
         return self
 
     def to(self, *a, **k):
-        return self
+        dt = k.get("dtype", a[0] if a and isinstance(a[0], type) else None)
+        return np.asarray(self, dt).view(Tensor) if dt is not None else self
+
+    def int(self):
+        return np.asarray(self, np.int32).view(Tensor)
 
     def cpu(self):
         return self
@@ -141,6 +145,15 @@ class Module:
             elif isinstance(v, Module):
                 out.update(v.state_dict(prefix + n + "."))
         return out
+
+    def load_state_dict(self, sd, prefix=""):
+        for n in self._names:
+            v = getattr(self, n)
+            if isinstance(v, Parameter):
+                v[...] = np.asarray(sd[prefix + n])
+            elif isinstance(v, Module):
+                v.load_state_dict(sd, prefix + n + ".")
+        return self
 
     def train(self, mode=True):
         object.__setattr__(self, "training", mode)
@@ -281,6 +294,7 @@ def install():
     torch.__version__ = "fake-numpy"
     torch.Tensor = Tensor
     torch.float32, torch.int32, torch.int16, torch.int64 = np.float32, np.int32, np.int16, np.int64
+    torch.uint8, torch.int8, torch.long = np.uint8, np.int8, np.int64
     torch.as_tensor = lambda a, dtype=None, device=None: _t(a, dtype)
     torch.tensor = lambda a, dtype=None, device=None: _t(np.array(a), dtype)
     torch.from_numpy = lambda a: _t(a)

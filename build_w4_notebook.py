@@ -36,8 +36,9 @@ MD_INTRO = """# StreamLUT — Week 4: Paderborn training → gate G0b
 **At the end:**
 - Gate G0b checks two things:
   1. the best model is clearly below 99 % macro-F1, so the test is not saturated;
-  2. control splices cause almost no false alarms.
-- Paired comparisons (with 95 % CIs): A′ vs E, A′ vs A, and C vs A′.
+  2. control splices cause no artefacts: no extra short-lived false alarms right after a splice.
+- Paired comparisons (with 95 % CIs pooled over the 3 folds): A′ vs E, A′ vs A, and C vs A′.
+- A table of how each test bearing is classified, for every model.
 - **Send back `w4/w4_report.json`.**"""
 
 C_PIP = """# 1. Install torch-dwn (it compiles its CUDA kernel, so this takes a few minutes)
@@ -151,7 +152,8 @@ def run_one(f, kind, size, steps=None, n_val=None, n_test=None, P_eval=None, sav
     ts = [models.stream_scores(model, e['x'], CFG['chunk'], DEVICE) for e in test_eps]
     t_score = time.time() - t0
     n_samples = sum(len(e['x']) for e in val_eps + test_eps)
-    res = pilot_np.evaluate_run(vs, val_eps, ts, test_eps, P=P_eval or P, n_classes=CFG['n_classes'])
+    res = pilot_np.evaluate_run(vs, val_eps, ts, test_eps, P=P_eval or P, n_classes=CFG['n_classes'],
+                                group_of=lambda rid: pu.parse_rid(rid)[0])
     out = dict(fold=f, model=kind, size=size, label=f'{kind}-{size}', seed=CFG['seed'], steps=steps,
                config=pilot_np.SIZES_PU[kind][size], params=models.n_params(model),
                cost=models.model_cost(model), train_curve=curve, train_s=round(t_train, 1),
@@ -204,7 +206,8 @@ for f in CFG['folds']:
         path = ROOT / f'w4/runs/fold{f}_{TAG[kind]}-{size}.json'
         if path.exists():
             r = json.loads(path.read_text())
-            if r.get('protocol_hash') == protocol.protocol_hash(P) and r.get('steps') == CFG['steps']:
+            if (r.get('protocol_hash') == protocol.protocol_hash(P) and r.get('steps') == CFG['steps']
+                    and 'test_diag' in r):
                 RUNS.append(r)
                 print('saved:', line(r))
                 continue
@@ -215,7 +218,7 @@ for f in CFG['folds']:
         print(line(r), flush=True)
 print(f'{len(RUNS)} runs done')"""
 
-C_SUMMARY = """# 9. Summary (means over the 3 folds), gate G0b and the paired comparisons
+C_SUMMARY = """# 9. Summary (means over the 3 folds), per-bearing decisions, gate G0b and the paired comparisons
 import pandas as pd
 def fold_mean(kind, size, get):
     v = [get(r) for r in RUNS if r['model'] == kind and r['size'] == size]
@@ -239,31 +242,49 @@ SUMMARY = pd.DataFrame([{'model': f'{k}-{s}', **{c: fold_mean(k, s, g) for c, g 
 display(SUMMARY.round(3))
 display(pd.DataFrame([{'model': r['label'], 'fold': r['fold'], 'macro-F1': r['test']['macro_f1']} for r in RUNS])
         .pivot(index='model', columns='fold', values='macro-F1').round(3))
+CIS = pilot_np.model_cis(RUNS, n_boot=P['n_boot'])
+print('Test macro-F1, mean of 3 folds, with a 95 % CI (fold-stratified bootstrap over the test fault bearings):')
+for k, s in CFG['runs']:
+    c = CIS[f'{k}-{s}']
+    print(f"  {k}-{s}: {c['point']['macro_f1']:.3f} [{c['ci']['macro_f1'][0]:.3f}, {c['ci']['macro_f1'][1]:.3f}]")
 print('Recall per class on test (mean over folds): H, IR, OR')
 for k, s in CFG['runs']:
     rec = np.mean([r['test_recall_per_class'] for r in RUNS if r['model'] == k and r['size'] == s], axis=0)
     print(f'  {k}-{s}: {np.round(rec, 3).tolist()}')
 
+print('\\nPer test bearing: share of its scored samples committed to its true class (operating point)')
+rows = [{'fold': r['fold'], 'bearing': g, 'class': pu.CLASSES[v['true']], 'model': r['label'], 'recall': v['recall']}
+        for r in RUNS for g, v in r['test_diag']['groups'].items()]
+BEARINGS = pd.DataFrame(rows).pivot_table(index=['fold', 'class', 'bearing'], columns='model', values='recall')
+display(BEARINGS[[f'{k}-{s}' for k, s in CFG['runs']]].round(2))
+
 G0B = pilot_np.g0b_evidence(RUNS, P=P)
 b = G0B['best']
 print(f"\\nG0b (1) saturation: best model {b['model']}-{b['size']}, test macro-F1 {b['f1']:.3f} -> "
       f"{'not saturated' if G0B['not_saturated'] else 'SATURATED (>= 0.99)'}")
-print(f"G0b (2) control splices ({b['n_splices']} per model over 3 folds; limit {G0B['ctrl_limit']:.2f} alarms per splice "
-      f"for {', '.join(G0B['checked'])}):")
+print(f"G0b (2) splice artefacts: transient wrong decisions (left within 0.5 s) in the 2 s after a control splice, "
+      f"beyond the model's own rate elsewhere; limit {G0B['excess_limit']:.2f} per splice for {', '.join(G0B['checked'])}")
 for row in G0B['per_model']:
-    print(f"  {row['model']}-{row['size']}: {row['ctrl_fa']} alarms = {row['ctrl_fa_per_splice']:.3f} per splice | "
-          f"false alarms/h in the 2 s after a splice {row['fa_per_h_ctrl_windows']:.0f} vs elsewhere {row['fa_per_h_elsewhere']:.0f}")
+    print(f"  {row['model']}-{row['size']}: transient {row['transient_per_splice']:.3f} per splice "
+          f"(expected {row['transient_expected_per_splice']:.3f}, excess {row['excess_transient_per_splice']:+.3f}) | "
+          f"persistent after a splice joining 2 bearings {row['persistent_per_across_splice']:.3f}, "
+          f"joining 2 measurements of 1 bearing {row['persistent_per_within_splice']:.3f} | "
+          f"validation (1 bearing) {row['val_alarms_per_splice']:.3f} | protocol ctrl FA {row['ctrl_fa_per_splice']:.3f}")
 print('G0b automatic summary:', 'PASS' if G0B['auto_pass'] else 'CHECK (send the report; the decision is taken on the numbers)')
 
 PAIRS = [(("A'", 'S'), ('E', 'S')), (("A'", 'M'), ('E', 'M')), (("A'", 'S'), ('A', 'S')), (("A'", 'M'), ('A', 'M')),
          (('C', 'S'), ("A'", 'S')), (('C', 'M'), ("A'", 'M'))]
 COMP = [pilot_np.paired_compare(RUNS, a, b_, n_boot=P['n_boot']) for a, b_ in PAIRS]
-print('\\nPaired comparisons (test macro-F1, a minus b; 95 % cluster-bootstrap CI per fold):')
+print('\\nPaired comparisons, test macro-F1 (a minus b). Pooled = mean of the 3 folds with a fold-stratified paired '
+      'bootstrap CI (primary); per fold: paired CI over that fold\\'s 3-4 fault bearings')
 for c in COMP:
+    pl = c['pooled']
     folds_txt = '; '.join(f"f{r['fold']} {r['diff']['macro_f1']:+.3f} [{r['ci']['macro_f1'][0]:+.3f}, {r['ci']['macro_f1'][1]:+.3f}]"
                           for r in c['per_fold'])
-    print(f"  {c['a']} vs {c['b']}: mean {c['mean_diff']['macro_f1']:+.3f} | a higher in {c['folds_a_higher']}/3 folds | "
-          f"CI excludes 0 in {c['folds_ci_excludes_0']}/3 | {folds_txt}")"""
+    print(f"  {c['a']} vs {c['b']}: {pl['point']['macro_f1']:+.3f} [{pl['ci']['macro_f1'][0]:+.3f}, {pl['ci']['macro_f1'][1]:+.3f}]"
+          f"{' *' if c['pooled_ci_excludes_0'] else ''} | fault delay {1000 * pl['point']['any_median_delay_s']:+.0f} ms | "
+          f"a higher in {c['folds_a_higher']}/3 folds | {folds_txt}")
+print('  * = the pooled CI excludes 0')"""
 
 C_PLOT = """# 10. Figures: macro-F1 vs hardware, and macro-F1 vs fault-detection delay on test
 import matplotlib.pyplot as plt
@@ -332,16 +353,16 @@ plt.show()"""
 C_REPORT = """# 11. Save the report and send it back
 keep = ('fold', 'model', 'size', 'label', 'steps', 'config', 'params', 'cost', 'train_s', 'score_s',
         'score_us_per_sample', 'gpu_peak_mb', 'val_op', 'test', 'test_ci', 'test_argmax', 'test_recall_per_class',
-        'test_confusion', 'test_curve')
+        'test_confusion', 'test_curve', 'episode_stats', 'clusters', 'test_diag', 'val_diag')
 REPORT.update(finished=time.strftime('%Y-%m-%d %H:%M:%S'),
               runs=[{**{k: r.get(k) for k in keep}, 'loss_curve': r['train_curve']} for r in RUNS],
-              summary=SUMMARY.reset_index().to_dict('records'), g0b=G0B, comparisons=COMP)
+              summary=SUMMARY.reset_index().to_dict('records'), model_cis=CIS, g0b=G0B, comparisons=COMP)
 (ROOT / 'w4/w4_report.json').write_text(json.dumps(pilot_np.jsonable(REPORT), indent=1))
 short = {'gpu': REPORT['gpu'], 'g0b_auto_pass': G0B['auto_pass'],
          'summary': SUMMARY[['macro-F1', 'val F1', 'fault delay ms', 'class missed', 'ctrl FA', 'LUT+SRL', 'MAC/sample']]
                     .round(3).reset_index().to_dict('records'),
-         'comparisons': [{'pair': f"{c['a']} vs {c['b']}", 'mean_f1_diff': round(c['mean_diff']['macro_f1'], 3),
-                          'ci_excludes_0_folds': c['folds_ci_excludes_0']} for c in COMP]}
+         'comparisons': [{'pair': f"{c['a']} vs {c['b']}", 'f1_diff': round(c['pooled']['point']['macro_f1'], 3),
+                          'pooled_ci': [round(v, 3) for v in c['pooled']['ci']['macro_f1']]} for c in COMP]}
 print(json.dumps(pilot_np.jsonable(short), indent=1))
 print('\\nSaved', ROOT / 'w4/w4_report.json', '- send this file back.')"""
 

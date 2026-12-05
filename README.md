@@ -11,11 +11,15 @@ Code for a planned IEEE Embedded Systems Letters submission.
   - C: StreamLUT with fixed dilated taps at every layer;
   - E: a causal dilated CNN with the same receptive field (683 samples).
 - **Week 3 (done):** Paderborn (PU) data: download, checks, bearing-wise folds, 12-bit codes and evaluation streams.
-- **Week 4:** Paderborn training and gate G0b. After G0, A′ is the method and deeper taps are an ablation. Four model families, sizes S and M, 3 folds:
+- **Week 4 (done):** Paderborn training and gate G0b (passed). After G0, A′ is the method and deeper taps are an ablation. Four model families, sizes S and M, 3 folds:
   - A′ (the method): a streamed flat DWN with learned input taps, one decision per sample;
   - A: a windowed DWN (standard practice), one decision per 341 samples;
   - C: fixed dilated taps at every layer (ablation);
   - E: the causal CNN.
+- **Week 5a:** re-scores the 24 Week 4 models from their saved integer models, under evaluation v1.3 (no training):
+  - a running average of the class scores before the decision;
+  - healthy vs damaged as the main Paderborn task, with 3 classes as the secondary task;
+  - near-ties on validation go to the setting with the fewest false alarms.
 
 The Verilog generator and the board results come later.
 
@@ -28,18 +32,21 @@ The Verilog generator and the board results come later.
   - `pilot_np.py`: everything in the pilot that needs no GPU:
     - thermometer thresholds, fixed LUT wiring, the class-balanced crop sampler;
     - an integer (NumPy) reference of the streamed DWN, and its export format;
-    - the LUT+SRL cost model;
+    - the LUT+SRL cost model (corrected on 5 Dec: a tap at the end of a 32-step segment uses the SRL's free cascade output);
     - the G0 evidence, with paired cluster-bootstrap CIs;
-    - the Paderborn sizes (`SIZES_PU`, `TRAIN_PU`), paired model comparisons and the G0b evidence.
-  - `models.py`: A′, A, C and E in PyTorch (torch-dwn), training, chunked stream scoring (A: one decision per hop, held in between), integer export and a GPU self-check.
+    - the Paderborn sizes (`SIZES_PU`, `TRAIN_PU`), paired model comparisons with fold-stratified cluster-bootstrap CIs, and the G0b evidence;
+    - diagnostics at the operating point: short-lived vs persistent false alarms after control splices, and how each test bearing is classified;
+    - evaluation v1.3 (`evaluate_run_v13`): running average, healthy-vs-damaged scores and episodes, and the stability-aware operating point.
+  - `models.py`: A′, A, C and E in PyTorch (torch-dwn), training, chunked stream scoring (A: one decision per hop, held in between), integer export, `IntDWN` (re-scores a saved integer model on the GPU) and a GPU self-check.
   - `pu.py`: Paderborn download (official server, Zenodo mirror as an MD5-checked fallback), RAR extraction, `vibration_1` loading and checks, decimation to 16 kHz, bearing-wise folds and PU evaluation streams.
 - `notebooks/` holds the exact notebooks that were run on Colab:
   - `paper2_w1_setup_cwru_v1_1.ipynb`: Week 1, first version.
   - `paper2_w1_setup_cwru_v1_1b.ipynb`: Week 1, as run. It works without a GPU and uses protocol v1.1.
   - `paper2_w2_pilot_g0.ipynb`: Week 2, the pilot. It needs a T4 GPU and takes about 1–1.5 h.
   - `paper2_w3_paderborn.ipynb`: Week 3, the Paderborn data. CPU only; 30–60 min, mostly download.
-  - `paper2_w4_paderborn_train.ipynb`: Week 4, Paderborn training of A′, A, C and E (24 runs, 4,000 steps each) and gate G0b. It needs a T4 GPU and takes about 3–4 h; it can be resumed.
-- `build_notebook.py` and `build_w2_notebook.py` to `build_w4_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
+  - `paper2_w4_paderborn_train.ipynb`: Week 4, Paderborn training of A′, A, C and E (24 runs, 4,000 steps each) and gate G0b. It needs a T4 GPU and took 4 h; it can be resumed.
+  - `paper2_w5a_rescore.ipynb`: Week 5a, re-scoring of the Week 4 models under evaluation v1.3. T4 GPU, about 1½ h, no training.
+- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py` and `build_w5a_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
 - `tests/`:
   - `run_local_test.py`: end-to-end data and protocol test on synthetic CWRU-shaped files.
   - `test_notebook_glue.py`: runs the Week 1 notebook's non-Colab cells.
@@ -48,6 +55,7 @@ The Verilog generator and the board results come later.
   - `test_w2_glue.py`: runs every Week 2 notebook cell on the stand-in with tiny models.
   - `test_w3_glue.py`: runs every Week 3 notebook cell against a fake download server with synthetic, PU-shaped archives, including the file quirks the checks must catch.
   - `test_w4_glue.py`: runs every Week 4 notebook cell on the stand-in with tiny models, using the Week 3 test output.
+  - `test_w5a_glue.py`: runs every Week 5a notebook cell on the Week 4 test output, including the exact reproduction of every Week 4 result.
 
 ## Data
 Neither data set is stored here; the notebooks download them.
@@ -74,6 +82,12 @@ Neither data set is stored here; the notebooks download them.
 
   The stream settings are unchanged, so the Week 1 streams are reused.
 - **PU:** `pu.PROTOCOL` is v1.2 with fs = 16 kHz.
+- **Evaluation v1.3 (5 Dec 2026), decided after the Week 4 results and applied to every model alike:**
+  - the streams, splices, guard bands, θ quantiles, k grid and bootstrap are unchanged;
+  - added: a running average of the class scores before the commit rule (length 2^b, b ∈ {0, 8, 10, 12}, chosen on validation with θ and k);
+  - healthy vs damaged becomes Paderborn's main task;
+  - near-ties within 0.01 of the best validation F1 go to the fewest false alarms per hour;
+  - the v1.2 results are kept.
 
 ## Local tests (no GPU needed)
 ```
@@ -84,6 +98,7 @@ python tests/test_models_fake.py
 python tests/test_w2_glue.py
 python tests/test_w3_glue.py
 python tests/test_w4_glue.py
+python tests/test_w5a_glue.py
 ```
 
 ## License

@@ -26,3 +26,6 @@ w3test/
 
 # Local test output of tests/test_w4_glue.py
 nbtest_root_w4/
+
+# Local test output of tests/test_w5a_glue.py
+nbtest_root_w5a/

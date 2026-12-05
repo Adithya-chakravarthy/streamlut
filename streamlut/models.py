@@ -162,6 +162,93 @@ class WindowDWN(StreamDWN):
         return self.head(h.reshape(Bn * T, C)).reshape(Bn, T, self.n_classes)
 
 
+class IntDWN(nn.Module):
+    """A saved integer DWN (pilot_np export) evaluated on the GPU: thermometer bits, then per
+    layer: temporal pool, gather the hard-mapped inputs, LUT address in the measured bit order,
+    truth-table lookup; then popcount per class / tau. It reproduces the trained model's
+    scores exactly, so saved models can be re-scored without torch-dwn's training state."""
+
+    def __init__(self, export):
+        super().__init__()
+        self.register_buffer("thr", torch.as_tensor(np.asarray(export["thr"], np.float32)))
+        self.n_classes, self.tau = int(export["n_classes"]), float(export["tau"])
+        self.R, self.msb = int(export["R"]), bool(export["msb_first"])
+        self.delays, self.n_layers = [], len(export["layers"])
+        for i, L in enumerate(export["layers"]):
+            m = np.asarray(L["mapping"], np.int64)
+            self.register_buffer(f"map{i}", torch.as_tensor(m))
+            self.register_buffer(f"tab{i}", torch.as_tensor(np.asarray(L["table"], np.uint8)))
+            self.delays.append(tuple(int(d) for d in np.asarray(L["delays"]).ravel()))
+        self.n = int(m.shape[1])
+
+    def bits(self, x):
+        return (x.float().unsqueeze(-1) > self.thr).to(torch.uint8)
+
+    def lut(self, i, h):
+        """h (..., C) of 0/1 -> (..., out) of 0/1."""
+        m, tab = getattr(self, f"map{i}"), getattr(self, f"tab{i}")
+        addr = 0
+        for j in range(self.n):
+            addr = addr + h[..., m[:, j]].long() * (1 << ((self.n - 1 - j) if self.msb else j))
+        return tab[torch.arange(tab.shape[0], device=tab.device), addr]
+
+    def head(self, h):
+        shape = tuple(h.shape)
+        pc = h.reshape(*shape[:-1], self.n_classes, shape[-1] // self.n_classes).long().sum(-1)
+        return pc.float() / self.tau
+
+    def forward(self, x):
+        """Streamed, like StreamDWN.forward: x (B, L) -> scores (B, L - R + 1, n_classes)."""
+        h = self.bits(x)
+        for i, delays in enumerate(self.delays):
+            if delays != (0,):
+                h = temporal_pool(h, delays)
+            h = self.lut(i, h)
+        return self.head(h)
+
+    def at(self, x, pos):
+        """Window mode (baseline A): scores at samples pos of the 1-D codes x. The first layer
+        is pooled at those samples only (slot k*bits + c = bit c, delay delays[k])."""
+        if any(d != (0,) for d in self.delays[1:]):
+            raise ValueError("window mode needs delay 0 after the first layer")
+        d0 = torch.as_tensor(np.asarray(self.delays[0], np.int64), device=x.device)
+        b = self.bits(x)
+        h = b[pos[:, None] - d0[None, :]].reshape(len(pos), -1)
+        for i in range(self.n_layers):
+            h = self.lut(i, h)
+        return self.head(h)
+
+
+@torch.no_grad()
+def int_window_scores(model, codes, hop, chunk_windows=2048, device="cuda"):
+    """window_scores for an IntDWN of baseline A: decisions at W-1+j*hop, held in between."""
+    model.to(device)
+    W = model.R
+    codes = np.asarray(codes, np.int16)
+    T = len(codes)
+    out = np.zeros((T, model.n_classes), np.float32)
+    pos = np.arange(W - 1, T, hop)
+    if len(pos) == 0:
+        return out
+    vals = np.empty((len(pos), model.n_classes), np.float32)
+    for s in range(0, len(pos), chunk_windows):
+        p = pos[s:s + chunk_windows]
+        lo = p[0] - W + 1
+        xt = torch.as_tensor(np.ascontiguousarray(codes[lo:p[-1] + 1]), device=device)
+        pt = torch.as_tensor(p - lo, device=device)
+        vals[s:s + len(p)] = model.at(xt, pt).float().cpu().numpy()
+    j = np.searchsorted(pos, np.arange(T), side="right") - 1
+    out[j >= 0] = vals[j[j >= 0]]
+    return out
+
+
+def export_scores(model, codes, hop=None, chunk=16384, device="cuda"):
+    """Scores of a saved integer model: streamed (A', C), or once per hop (A, hop given)."""
+    if hop:
+        return int_window_scores(model, codes, hop, device=device)
+    return stream_scores(model, codes, chunk=chunk, device=device)
+
+
 def build(kind, size, thresholds, scale=1.0, seed=0, n_classes=pn.N_CLASSES, sizes=None,
           hop=None):
     """kind in {"A'", "A", "C", "E"}, size in {"S", "M"}; sizes defaults to pilot_np.SIZES
@@ -352,8 +439,16 @@ def self_check(device="cuda", verbose=True):
     x2[250:] = rng.integers(-400, 400, L - 250)
     assert np.allclose(window_scores(a, x2, device=device)[:250], s[:250])
     assert model_cost(a)["lut_eq"] > 0
+    # saved integer models re-scored on the device equal the trained models
+    ia = IntDWN(export_dwn(a, msb))
+    assert np.array_equal(int_window_scores(ia, x, a.hop, chunk_windows=5, device=device), s)
+    for name in ("A'", "C", "C3"):
+        mdl = small[name].to(device).eval()
+        ref = stream_scores(mdl, x, chunk=150, device=device)
+        got = stream_scores(IntDWN(export_dwn(mdl, msb)), x, chunk=150, device=device)
+        assert np.array_equal(got, ref), name
     if verbose:
         print(f"models self-check: PASS (pooling, address order = "
               f"{'MSB' if msb else 'LSB'}-first, chunking, causality, integer export, "
-              f"windowed baseline, cost)")
+              f"windowed baseline, integer re-scoring, cost)")
     return msb
