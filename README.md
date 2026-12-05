@@ -24,6 +24,7 @@ Code for a planned IEEE Embedded Systems Letters submission.
   - fixed sets of 36, 96 or 192 delays, tuned on validation;
   - all 683 delays learned, with and without a marginal shift-register-cost push (`TapDecay`, four strengths);
   - plus C′ (random taps) and D (learned taps at every layer) against C.
+- **Week 5c:** every Week 4 and Week 5b model re-scored under evaluation v1.4: one fixed decision stage for all models (argmax of a 256-ms running average), no per-run tuning, no training.
 
 The Verilog generator and the board results come later.
 
@@ -41,7 +42,8 @@ The Verilog generator and the board results come later.
     - the Paderborn sizes (`SIZES_PU`, `TRAIN_PU`), paired model comparisons with fold-stratified cluster-bootstrap CIs, and the G0b evidence;
     - diagnostics at the operating point: short-lived vs persistent false alarms after control splices, and how each test bearing is classified;
     - evaluation v1.3 (`evaluate_run_v13`): running average, healthy-vs-damaged scores and episodes, and the stability-aware operating point;
-    - candidate-delay sets (`log_delays`, `d_candidates`, `random_taps`) and per-tap marginal SRL costs (`marginal_tap_costs`).
+    - candidate-delay sets (`log_delays`, `d_candidates`, `random_taps`) and per-tap marginal SRL costs (`marginal_tap_costs`);
+    - evaluation v1.4 (`V14`, `evaluate_run_v14`): the fixed decision stage, with and without it, and test curves for the figures.
   - `models.py`: A′, A, C and E in PyTorch (torch-dwn), training, chunked stream scoring (A: one decision per hop, held in between), integer export, `IntDWN` (re-scores a saved integer model on the GPU, reading each LUT input at its own delay), the W5b kinds (F: flat over a delay subset, trained on windows and streamed per sample; D; C′), `TapDecay` and a GPU self-check.
   - `pu.py`: Paderborn download (official server, Zenodo mirror as an MD5-checked fallback), RAR extraction, `vibration_1` loading and checks, decimation to 16 kHz, bearing-wise folds and PU evaluation streams.
 - `notebooks/` holds the exact notebooks that were run on Colab:
@@ -52,7 +54,8 @@ The Verilog generator and the board results come later.
   - `paper2_w4_paderborn_train.ipynb`: Week 4, Paderborn training of A′, A, C and E (24 runs, 4,000 steps each) and gate G0b. It needs a T4 GPU and took 4 h; it can be resumed.
   - `paper2_w5a_rescore.ipynb`: Week 5a, re-scoring of the Week 4 models under evaluation v1.3. T4 GPU, about 1½ h, no training.
   - `paper2_w5b_taps.ipynb`: Week 5b, the tap comparison (27 trained runs + 6 re-scored). T4 GPU, about 4 h, resumable.
-- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py`, `build_w5a_notebook.py` and `build_w5b_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
+  - `paper2_w5c_v14.ipynb`: Week 5c, all 57 model–mode pairs re-scored under v1.4. T4 GPU, about 1 h.
+- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py`, `build_w5a_notebook.py`, `build_w5b_notebook.py` and `build_w5c_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
 - `tests/`:
   - `run_local_test.py`: end-to-end data and protocol test on synthetic CWRU-shaped files.
   - `test_notebook_glue.py`: runs the Week 1 notebook's non-Colab cells.
@@ -63,6 +66,7 @@ The Verilog generator and the board results come later.
   - `test_w4_glue.py`: runs every Week 4 notebook cell on the stand-in with tiny models, using the Week 3 test output.
   - `test_w5a_glue.py`: runs every Week 5a notebook cell on the Week 4 test output, including the exact reproduction of every Week 4 result.
   - `test_w5b_glue.py`: runs every Week 5b notebook cell on the Week 4 test output with tiny models (33 runs, decision rule, figure, report).
+  - `test_w5c_glue.py`: runs every Week 5c notebook cell on the Week 5b test output (57 scorings, both tasks, comparisons, figures, report).
 
 ## Data
 Neither data set is stored here; the notebooks download them.
@@ -95,6 +99,10 @@ Neither data set is stored here; the notebooks download them.
   - healthy vs damaged becomes Paderborn's main task;
   - near-ties within 0.01 of the best validation F1 go to the fewest false alarms per hour;
   - the v1.2 results are kept.
+- **Evaluation v1.4 (5 Dec 2026), decided after the Week 5a results from validation data only:**
+  - one fixed decision stage for every model and fold, with no per-run tuning: the class at each sample is the argmax of the 256-ms running average of the class scores (b = 12, θ = 0, k = 1);
+  - chosen once from the pooled Week 4 validation sweeps;
+  - frozen from Week 5c on.
 
 ## Local tests (no GPU needed)
 ```
@@ -107,6 +115,7 @@ python tests/test_w3_glue.py
 python tests/test_w4_glue.py
 python tests/test_w5a_glue.py
 python tests/test_w5b_glue.py
+python tests/test_w5c_glue.py
 ```
 
 ## License

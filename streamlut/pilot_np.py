@@ -675,6 +675,47 @@ def evaluate_run_v13(val_scores, val_eps, test_scores, test_eps, P=None, n_class
                                          group_of, n_classes))
 
 
+# ---- Evaluation v1.4 (5 Dec 2026, after the W5a results; decided on validation data only) ----
+# One fixed decision stage for every model and fold, with no per-run tuning: the class is the
+# argmax of the 256-ms running average of the class scores (b = 12 at 16 kHz), at every sample
+# (theta = 0, k = 1). Chosen once from the pooled W4 validation sweeps (24 models x 3 folds):
+# the setting with the highest median validation F1 (1.000), then the fewest false alarms
+# (median 0 per hour), then the shortest delay. Per-run selection (v1.2, v1.3) picked settings
+# that were clean on the single validation bearing per class and flickered on the test bearings.
+V14 = dict(ema_bits=12, theta=0.0, k=1)
+
+
+def evaluate_run_v14(val_scores, val_eps, test_scores, test_eps, P=None, n_classes=N_CLASSES,
+                     group_of=None, b=V14["ema_bits"], curve_bits=(0, 8, 10, 12)):
+    """Test (and validation) metrics at the fixed v1.4 decision stage, the same metrics with no
+    decision stage (plain argmax of the raw scores), per-episode statistics of both for paired
+    comparisons, and two test curves for the figures (theta at b, and b at theta = 0)."""
+    from . import protocol
+    P = P or protocol.PROTOCOL
+    vs = [ema(sc, b) for sc in val_scores]
+    ts = [ema(sc, b) for sc in test_scores]
+    st = protocol.evaluate(ts, test_eps, 0.0, 1, n_classes, P)
+    st_raw = protocol.evaluate(test_scores, test_eps, 0.0, 1, n_classes, P)
+    clusters = [int(e["cluster"]) for e in test_eps]
+    thetas = protocol.theta_grid(np.concatenate([protocol.margins(sc) for sc in vs]), P)
+    cm = sum(x["cm"] for x in st)
+    recall = (np.diag(cm[:, :n_classes]) / np.maximum(cm.sum(1), 1)).tolist()
+    present = cm.sum(1) > 0
+    return dict(
+        stage=dict(ema_bits=int(b), theta=0.0, k=1),
+        val=protocol.aggregate(protocol.evaluate(vs, val_eps, 0.0, 1, n_classes, P)),
+        test=protocol.aggregate(st), test_ci=protocol.cluster_bootstrap(st, clusters, n_boot=P["n_boot"]),
+        test_raw=protocol.aggregate(st_raw),
+        curve_theta=protocol.sweep(ts, test_eps, thetas, 1, n_classes, P),
+        curve_bits=[dict(protocol.aggregate(protocol.evaluate([ema(sc, bb) for sc in test_scores], test_eps,
+                                                               0.0, 1, n_classes, P)), ema_bits=int(bb))
+                    for bb in curve_bits],
+        test_confusion=cm.tolist(), test_recall_per_class=recall,
+        balanced_acc=float(np.mean(np.asarray(recall)[present])),
+        episode_stats=stats_to_json(st), episode_stats_raw=stats_to_json(st_raw), clusters=clusters,
+        test_diag=run_diagnostics([protocol.commit(sc, 0.0, 1) for sc in ts], test_eps, P, group_of, n_classes))
+
+
 def stratified_bootstrap(runs_a, runs_b=None, n_boot=1999, seed=0,
                          metrics=("macro_f1", "any_median_delay_s", "median_delay_s", "fa_per_h")):
     """Fold-stratified cluster bootstrap of a fold-mean metric, or of the fold-mean paired
@@ -935,6 +976,7 @@ def self_test(verbose=True):
     assert sb.tolist() == [[3, 5], [4, 2]]
     be = binary_episode(dict(y=np.array([0, 0, 2, 3]), events=[(2, "onset", 0, 2), (3, "control", 2, 3)], cluster=1))
     assert be["y"].tolist() == [0, 0, 1, 1] and be["events"] == [(2, "onset", 0, 1), (3, "control", 1, 1)]
+    assert V14 == dict(ema_bits=12, theta=0.0, k=1)
     rows13 = [dict(macro_f1=0.80, fa_per_h=900.0, miss_rate=0.0, median_delay_s=0.01, false_alarms=9),
               dict(macro_f1=0.795, fa_per_h=50.0, miss_rate=0.0, median_delay_s=0.05, false_alarms=1),
               dict(macro_f1=0.70, fa_per_h=0.0, miss_rate=0.2, median_delay_s=0.2, false_alarms=0)]
