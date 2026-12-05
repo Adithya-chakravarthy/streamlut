@@ -8,6 +8,10 @@ C   StreamLUT with fixed dilated taps: five LUT layers; layer l reads its input 
     (channel x delay); then a fixed-wiring output LUT layer and GroupSum.
 E   Causal dilated CNN with the same receptive field (683 samples). Float here; the int8
     version for the FPGA comes with hls4ml.
+A   Windowed DWN (standard practice): every thermometer bit of a buffered window of 683
+    samples is a candidate for the learnable mapping; one decision per hop, held in between.
+    With its hard mapping it is a streamed DWN with dense input taps that is evaluated only
+    every hop, so it shares StreamDWN's integer export and cost model.
 
 Every time position is a batch row of the LUT layers, so the weights are shared over time.
 Pooling is causal and 'valid': a model trained on crops runs unchanged on a stream of any
@@ -133,19 +137,50 @@ class CausalCNN(nn.Module):
         return self.out(h).transpose(1, 2)
 
 
-def build(kind, size, thresholds, scale=1.0, seed=0):
-    """The pilot models: kind in {"A'", "C", "E"}, size in {"S", "M"} (pilot_np.SIZES)."""
-    cfg = pn.SIZES[kind][size]
+class WindowDWN(StreamDWN):
+    """Baseline A: flat DWN on a buffered window of `window` samples, one decision per `hop`."""
+
+    def __init__(self, thresholds, window, hop, w1, w2, n_classes=pn.N_CLASSES, seed=0,
+                 n=pn.LUT_INPUTS):
+        # slot k*nbits + c = bit c of window position k (oldest first) = delay window-1-k
+        spec = [(tuple(range(window - 1, -1, -1)), w1, True), ((0,), w2, False)]
+        super().__init__(thresholds, spec, n_classes=n_classes, seed=seed, n=n)
+        self.window, self.hop = int(window), int(hop)
+
+    def forward(self, x):
+        """x (B, L) codes -> scores (B, n_win, n_classes) of the windows ending at samples
+        window-1, window-1+hop, ... of x."""
+        B, L = x.shape
+        n_win = (L - self.window) // self.hop + 1
+        idx = (torch.arange(n_win, device=x.device)[:, None] * self.hop
+               + torch.arange(self.window, device=x.device)[None, :])
+        h = (x[:, idx].float().unsqueeze(-1) > self.thr).float()        # (B, n_win, W, bits)
+        h = h.reshape(B, n_win, self.window * h.shape[-1])
+        for lut in self.luts:
+            h = lut(h)
+        Bn, T, C = h.shape
+        return self.head(h.reshape(Bn * T, C)).reshape(Bn, T, self.n_classes)
+
+
+def build(kind, size, thresholds, scale=1.0, seed=0, n_classes=pn.N_CLASSES, sizes=None,
+          hop=None):
+    """kind in {"A'", "A", "C", "E"}, size in {"S", "M"}; sizes defaults to pilot_np.SIZES
+    (CWRU, 4 classes), pilot_np.SIZES_PU for Paderborn (3 classes)."""
+    cfg = (sizes or pn.SIZES)[kind][size]
     torch.manual_seed(seed)
+    R = pn.receptive_field()
     if kind == "A'":
-        spec = [(pn.delays_a(pn.receptive_field()), cfg["w1"], True), ((0,), cfg["w2"], False)]
-        return StreamDWN(thresholds, spec, seed=seed)
+        spec = [(pn.delays_a(R), cfg["w1"], True), ((0,), cfg["w2"], False)]
+        return StreamDWN(thresholds, spec, n_classes=n_classes, seed=seed)
+    if kind == "A":
+        return WindowDWN(thresholds, R, hop or R // 2, cfg["w1"], cfg["w2"],
+                         n_classes=n_classes, seed=seed)
     if kind == "C":
         spec = [((0, d, 2 * d), w, True) for d, w in zip(pn.DILATIONS, cfg["widths"])]
         spec.append(((0,), cfg["head"], False))
-        return StreamDWN(thresholds, spec, seed=seed)
+        return StreamDWN(thresholds, spec, n_classes=n_classes, seed=seed)
     if kind == "E":
-        return CausalCNN(cfg["channels"], scale=scale)
+        return CausalCNN(cfg["channels"], n_classes=n_classes, scale=scale)
     raise ValueError(f"unknown model {kind}")
 
 
@@ -185,9 +220,35 @@ def train_model(model, sampler, steps, lr, milestones=(0.6, 0.85), device="cuda"
 
 
 @torch.no_grad()
+def window_scores(model, codes, chunk_windows=2048, device="cuda"):
+    """Baseline A on a stream: decision j covers samples p_j-W+1 .. p_j with p_j = W-1+j*hop;
+    each decision is held until the next one, and before the first one the scores are 0."""
+    model.to(device).eval()
+    W, H = model.window, model.hop
+    codes = np.asarray(codes, np.int16)
+    T = len(codes)
+    out = np.zeros((T, model.n_classes), np.float32)
+    pos = np.arange(W - 1, T, H)
+    if len(pos) == 0:
+        return out
+    vals = np.empty((len(pos), model.n_classes), np.float32)
+    for s in range(0, len(pos), chunk_windows):
+        p = pos[s:s + chunk_windows]
+        xt = torch.as_tensor(np.ascontiguousarray(codes[p[0] - W + 1:p[-1] + 1])[None],
+                             device=device)
+        vals[s:s + len(p)] = model(xt)[0].float().cpu().numpy()
+    j = np.searchsorted(pos, np.arange(T), side="right") - 1
+    out[j >= 0] = vals[j[j >= 0]]
+    return out
+
+
+@torch.no_grad()
 def stream_scores(model, codes, chunk=16384, device="cuda"):
     """Scores for every sample of one episode, computed in chunks. The stream is left-padded
-    with R-1 zero codes; the protocol's 1 s warm-up (12,000 samples) is longer than R."""
+    with R-1 zero codes; the protocol's 1 s warm-up (12,000 samples) is longer than R.
+    Baseline A (WindowDWN) is scored once per hop instead (window_scores)."""
+    if isinstance(model, WindowDWN):
+        return window_scores(model, codes, device=device)
     model.to(device).eval()
     R = model.R
     codes = np.asarray(codes, np.int16)
@@ -253,6 +314,7 @@ def self_check(device="cuda", verbose=True):
         "A'": StreamDWN(thr, [(pn.delays_a(40), 48, True), ((0,), 32, False)]),
         "C": StreamDWN(thr, [((0, 1, 2), 24, True), ((0, 4, 8), 24, True), ((0,), 32, False)]),
         "E": CausalCNN(8, dilations=(1, 4), scale=100.0),
+        "C3": StreamDWN(thr, [((0, 2, 4), 24, True), ((0,), 30, False)], n_classes=3),
     }
     for name, m in small.items():
         m.to(device).eval()
@@ -276,7 +338,22 @@ def self_check(device="cuda", verbose=True):
             assert cost["lut_eq"] > 0
         else:
             assert cost["macs_per_sample"] > 0
+    # baseline A: decisions every hop equal the integer model (dense taps) at those samples,
+    # are held in between, and do not depend on the future
+    a = WindowDWN(thr, 37, 9, 48, 30, n_classes=3).to(device).eval()
+    L = 400
+    x = rng.integers(-400, 400, L).astype(np.int16)
+    s = window_scores(a, x, chunk_windows=5, device=device)
+    pos = np.arange(a.window - 1, L, a.hop)
+    pc = pn.dwn_forward_np(export_dwn(a, msb), x)              # output i = sample i + W - 1
+    assert np.array_equal(np.rint(s[pos] * a.tau).astype(np.int64), pc[pos - (a.window - 1)])
+    assert np.all(s[:pos[0]] == 0) and np.array_equal(s[pos[0]:pos[1]], np.repeat(s[pos[:1]], pos[1] - pos[0], 0))
+    x2 = x.copy()
+    x2[250:] = rng.integers(-400, 400, L - 250)
+    assert np.allclose(window_scores(a, x2, device=device)[:250], s[:250])
+    assert model_cost(a)["lut_eq"] > 0
     if verbose:
         print(f"models self-check: PASS (pooling, address order = "
-              f"{'MSB' if msb else 'LSB'}-first, chunking, causality, integer export, cost)")
+              f"{'MSB' if msb else 'LSB'}-first, chunking, causality, integer export, "
+              f"windowed baseline, cost)")
     return msb

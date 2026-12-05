@@ -44,3 +44,23 @@ for kind in ("A'", "C", "E"):
             assert cost["srl"] > 0 and not cost["over_srl_cap"]
         print(f"{kind}-{size}: R {m.R}, params {models.n_params(m)}, cost {cost}")
 print("models on the NumPy stand-in: PASS")
+
+# Paderborn sizes (3 classes), including the windowed baseline A
+recs3 = {c: [rng.integers(-500, 500, 6000).astype(np.int16) for _ in range(2)] for c in range(3)}
+hop = pn.TRAIN_PU["hop"]
+for kind in ("A'", "A", "C", "E"):
+    m = models.build(kind, "S", thr, scale=100.0, seed=0, n_classes=3, sizes=pn.SIZES_PU, hop=hop)
+    crop = (R + 3 * hop) if kind == "A" else (R - 1 + 16)
+    smp = pn.CropSampler(recs3, crop, per_class=2, seed=0)
+    curve, _ = models.train_model(m, smp, steps=2, lr=1e-2, device="cpu", log_every=1, verbose=False)
+    x = rng.integers(-500, 500, 3000).astype(np.int16)
+    s = models.stream_scores(m, x, chunk=700, device="cpu")
+    assert s.shape == (3000, 3) and np.isfinite(s).all()
+    if kind == "A":
+        pos = np.arange(R - 1, 3000, hop)
+        assert np.all(s[:R - 1] == 0) and len(np.unique(s[pos[0]:pos[1]], axis=0)) == 1
+        ex = models.export_dwn(m, False)
+        pc = pn.dwn_forward_np(ex, x)
+        assert np.array_equal(np.rint(s[pos] * m.tau).astype(np.int64), pc[pos - (R - 1)])
+    print(f"PU {kind}-S: tau {getattr(m, 'tau', None)}, cost {models.model_cost(m)}")
+print("Paderborn models on the NumPy stand-in: PASS")

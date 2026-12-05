@@ -157,18 +157,19 @@ def save_streams(path, episodes, classes=None):
 
 
 def load_streams(path, classes=None):
-    d = np.load(path)
     names = ({v: k for k, v in CLS_IDX.items()} if classes is None
              else {i: c for i, c in enumerate(classes)})
     kinds = {v: k for k, v in KIND.items()}
-    ev, src = d["events"], d["sources"]
+    with np.load(path) as d:        # read every array once: d[key] decompresses it again
+        arr = {k: d[k] for k in d.files}
+    x, y, ev, src = arr["x"], arr["y"], arr["events"], arr["sources"]
     eps = []
-    for i, (s, n) in enumerate(zip(d["starts"], d["lens"])):
+    for i, (s, n) in enumerate(zip(arr["starts"], arr["lens"])):
         events = [(int(t), kinds[int(k)], int(a), int(b)) for (j, t, k, a, b) in ev if j == i]
         sources = [(int(r), int(st), int(nn)) for (j, _, r, st, nn) in src if j == i]
-        eps.append(dict(x=d["x"][s:s + n], y=d["y"][s:s + n], events=events,
-                        fault=names[int(d["fault"][i])], sources=sources,
-                        cluster=int(d["cluster"][i])))
-        if "cond" in d.files:
-            eps[-1]["cond"] = int(d["cond"][i])
+        eps.append(dict(x=x[s:s + n], y=y[s:s + n], events=events,
+                        fault=names[int(arr["fault"][i])], sources=sources,
+                        cluster=int(arr["cluster"][i])))
+        if "cond" in arr:
+            eps[-1]["cond"] = int(arr["cond"][i])
     return eps

@@ -33,6 +33,17 @@ SIZES = {
 TRAIN = dict(steps=2000, per_class=16, out_len=256, lr_dwn=1e-2, lr_cnn=3e-3,
              milestones=(0.6, 0.85), n_bits=32, seed=0)
 
+# Paderborn (3 classes): the same networks; GroupSum widths are multiples of 3. A (windowed
+# DWN) has A''s LUT widths. W4 trains every model for 4,000 steps (A' underfit at 2,000).
+SIZES_PU = {
+    "A'": {"S": dict(w1=800, w2=402), "M": dict(w1=1600, w2=804)},
+    "A": {"S": dict(w1=800, w2=402), "M": dict(w1=1600, w2=804)},
+    "C": {"S": dict(widths=(128, 128, 64, 32, 32), head=402),
+          "M": dict(widths=(256, 256, 128, 64, 64), head=804)},
+    "E": {"S": dict(channels=16), "M": dict(channels=32)},
+}
+TRAIN_PU = dict(TRAIN, steps=4000, n_classes=3, hop=341)   # hop = 683 // 2 (21 ms at 16 kHz)
+
 
 def receptive_field(dilations=DILATIONS):
     return 1 + 2 * sum(dilations)
@@ -389,6 +400,63 @@ def _le(a, b):
     return a <= b
 
 
+def paired_compare(runs, a, b, n_boot=1999, metrics=("macro_f1", "any_median_delay_s")):
+    """a, b = (model, size). Per fold: difference a - b on the same test episodes and its
+    paired cluster-bootstrap 95 % CI; plus the mean difference over folds."""
+    from . import protocol
+    by = {(r["fold"], r["model"], r["size"]): r for r in runs}
+    rows = []
+    for f in sorted({r["fold"] for r in runs}):
+        ra, rb = by.get((f,) + tuple(a)), by.get((f,) + tuple(b))
+        if not (ra and rb):
+            continue
+        ci = protocol.cluster_bootstrap(stats_from_json(ra["episode_stats"]), ra["clusters"],
+                                        stats_b=stats_from_json(rb["episode_stats"]),
+                                        n_boot=n_boot)
+        rows.append(dict(fold=f, diff={m: ra["test"][m] - rb["test"][m] for m in metrics},
+                         ci={m: ci[m] for m in metrics}))
+    excl = [r for r in rows if r["ci"]["macro_f1"][0] > 0 or r["ci"]["macro_f1"][1] < 0]
+    return dict(a="-".join(a), b="-".join(b), per_fold=rows,
+                mean_diff={m: _mean([r["diff"][m] for r in rows]) for m in metrics},
+                folds_a_higher=sum(r["diff"]["macro_f1"] > 0 for r in rows),
+                folds_ci_excludes_0=len(excl))
+
+
+def g0b_evidence(runs, sat_limit=0.99, ctrl_limit=0.05, P=None):
+    """Gate G0b (Paderborn), as pre-registered: (1) no saturation - the best model's fold-mean
+    test macro-F1 is clearly below sat_limit; (2) control splices cause almost no false alarms -
+    at most ctrl_limit alarms per control splice (2 per episode) for the best model and for A'.
+    Diagnostic for (2): the false-alarm rate inside the control windows (ctrl_window_s after
+    each control splice) vs the rate in the rest of the scored time. A higher rate inside the
+    windows points at splice artefacts; equal rates point at a model that flickers anyway.
+    The 'auto' flags are a summary only; the decision is taken by reading the numbers."""
+    from . import protocol
+    P = P or protocol.PROTOCOL
+    cw = float(P["ctrl_window_s"])
+    fam = {}
+    for r in runs:
+        fam.setdefault((r["model"], r["size"]), []).append(r)
+    rows = []
+    for (m, s), rs in sorted(fam.items()):
+        st = [e for r in rs for e in r["episode_stats"]]
+        n_spl = 2 * len(st)
+        ctrl = sum(int(e["ctrl_fa"]) for e in st)
+        fa = sum(int(e["fa"]) for e in st)
+        h_ctrl = n_spl * cw / 3600.0
+        h_other = max(sum(float(e["stable_s"]) for e in st) / 3600.0 - h_ctrl, 1e-9)
+        rows.append(dict(model=m, size=s, f1=_mean([r["test"]["macro_f1"] for r in rs]),
+                         n_splices=n_spl, ctrl_fa=ctrl, ctrl_fa_per_splice=ctrl / max(n_spl, 1),
+                         fa_per_h_ctrl_windows=ctrl / h_ctrl if h_ctrl else float("nan"),
+                         fa_per_h_elsewhere=(fa - ctrl) / h_other))
+    best = max(rows, key=lambda r: r["f1"])
+    checked = [best] + [r for r in rows if r["model"] == "A'" and r is not best]
+    sat_ok = bool(best["f1"] < sat_limit)
+    ctrl_ok = bool(all(r["ctrl_fa_per_splice"] <= ctrl_limit for r in checked))
+    return dict(per_model=rows, best=best, checked=[f"{r['model']}-{r['size']}" for r in checked],
+                sat_limit=sat_limit, ctrl_limit=ctrl_limit, not_saturated=sat_ok, ctrl_ok=ctrl_ok,
+                auto_pass=bool(sat_ok and ctrl_ok))
+
+
 def self_test(verbose=True):
     rng = np.random.default_rng(0)
     R = receptive_field()
@@ -483,10 +551,17 @@ def self_test(verbose=True):
                     episode_stats=stats_to_json(stats), clusters=[0, 0, 1, 1, 2, 2])
     runs = []
     for f in (0, 1):
-        runs += [run(f, "A'", "S", 3000, dict(lut_eq=2000)), run(f, "A'", "M", 2000, dict(lut_eq=4000)),
+        runs += [run(f, "A'", "S", 9000, dict(lut_eq=2000)), run(f, "A'", "M", 8000, dict(lut_eq=4000)),
                  run(f, "C", "S", 500, dict(lut_eq=2500)), run(f, "C", "M", 400, dict(lut_eq=5000)),
                  run(f, "E", "S", 900, dict(macs_per_sample=3184)),
                  run(f, "E", "M", 800, dict(macs_per_sample=12512))]
+    pc = paired_compare(runs, ("C", "S"), ("A'", "S"), n_boot=50)
+    assert len(pc["per_fold"]) == 2 and pc["folds_a_higher"] == 2
+    gb = g0b_evidence(runs)
+    assert gb["best"]["model"] in ("C", "A'", "E") and isinstance(gb["auto_pass"], bool)
+    assert gb["best"]["n_splices"] == 2 * 6 * 2 and gb["not_saturated"] is False   # all F1 = 1 here
+    assert all(SIZES_PU[k][s].get("w2", SIZES_PU[k][s].get("head", 3)) % 3 == 0
+               for k in ("A'", "A", "C") for s in ("S", "M"))
     g = g0_evidence(runs, n_boot=50)
     assert set(g["criterion_1"]) == {"S", "M"} and g["criterion_2"]["best_C"] in ("S", "M")
     assert len(g["paired"]) == 2 * 2 + 2

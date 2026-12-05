@@ -23,3 +23,6 @@ nbtest_root/
 
 # Local test output of tests/test_w3_glue.py
 w3test/
+
+# Local test output of tests/test_w4_glue.py
+nbtest_root_w4/
