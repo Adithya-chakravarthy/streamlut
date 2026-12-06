@@ -336,6 +336,7 @@ def lut_eval_np(bits, mapping, table, msb_first=False):
 ENV_LEN = 16
 FE_RAW = dict(raw=True, env=False, speed=False, env_len=ENV_LEN)
 FE_PHYS = dict(raw=True, env=True, speed=True, env_len=ENV_LEN)
+FE_ENV = dict(raw=True, env=True, speed=False)    # W6 (ECG): the envelope without a speed bit
 
 
 def fe_norm(fe=None):

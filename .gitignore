@@ -38,3 +38,9 @@ nbtest_root_w5c/
 
 # Local test output of tests/test_w5d_glue.py
 nbtest_root_w5d/
+
+# Local test output of tests/test_w6_glue.py and tests/test_local_check_glue.py
+nbtest_root_w6/
+nbtest_afdb_server/
+nbtest_root_local/
+nbtest_root_w6_local/
