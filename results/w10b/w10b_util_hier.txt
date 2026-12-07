@@ -1,0 +1,47 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (win64) Build 6140274 Thu May 22 00:12:29 MDT 2025
+| Date         : Mon Dec  7 17:05:06 2026
+| Host         : LAPTOP-OK839GF4 running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -file C:/streamlut_w10b/build/w10b_util_hier.txt
+| Design       : w10b_top
+| Device       : xc7a35tcpg236-1
+| Speed File   : -1
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++------------------------------------------+-------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+|                 Instance                 |                Module               | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++------------------------------------------+-------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+| w10b_top                                 |                               (top) |       3874 |       2947 |     160 |  767 | 3371 |      4 |      8 |          6 |
+|   (w10b_top)                             |                               (top) |        101 |        100 |       0 |    1 |  130 |      0 |      0 |          0 |
+|   u_c                                    |                             cnn_rt2 |       1695 |       1481 |     160 |   54 | 2093 |      2 |      8 |          6 |
+|     inst                                 |                     cnn_rt2_cnn_top |       1695 |       1481 |     160 |   54 | 2093 |      2 |      8 |          6 |
+|       (inst)                             |                     cnn_rt2_cnn_top |        175 |        175 |       0 |    0 |  487 |      0 |      0 |          0 |
+|       grp_cnn_top_Pipeline_M0_fu_293     | cnn_rt2_cnn_top_cnn_top_Pipeline_M0 |        127 |        121 |       0 |    6 |  148 |      0 |      0 |          1 |
+|         (grp_cnn_top_Pipeline_M0_fu_293) | cnn_rt2_cnn_top_cnn_top_Pipeline_M0 |         60 |         54 |       0 |    6 |  124 |      0 |      0 |          0 |
+|       grp_cnn_top_Pipeline_M1_fu_321     | cnn_rt2_cnn_top_cnn_top_Pipeline_M1 |        146 |        136 |       0 |   10 |  255 |      0 |      1 |          1 |
+|         (grp_cnn_top_Pipeline_M1_fu_321) | cnn_rt2_cnn_top_cnn_top_Pipeline_M1 |         89 |         79 |       0 |   10 |  239 |      0 |      0 |          0 |
+|       grp_cnn_top_Pipeline_M2_fu_348     | cnn_rt2_cnn_top_cnn_top_Pipeline_M2 |        155 |        145 |       0 |   10 |  265 |      0 |      1 |          1 |
+|         (grp_cnn_top_Pipeline_M2_fu_348) | cnn_rt2_cnn_top_cnn_top_Pipeline_M2 |         96 |         86 |       0 |   10 |  249 |      0 |      0 |          0 |
+|       grp_cnn_top_Pipeline_M3_fu_375     | cnn_rt2_cnn_top_cnn_top_Pipeline_M3 |        155 |        145 |       0 |   10 |  265 |      0 |      1 |          1 |
+|         (grp_cnn_top_Pipeline_M3_fu_375) | cnn_rt2_cnn_top_cnn_top_Pipeline_M3 |         96 |         86 |       0 |   10 |  249 |      0 |      0 |          0 |
+|       grp_cnn_top_Pipeline_M4_fu_402     | cnn_rt2_cnn_top_cnn_top_Pipeline_M4 |        186 |        176 |       0 |   10 |  268 |      0 |      1 |          1 |
+|         (grp_cnn_top_Pipeline_M4_fu_402) | cnn_rt2_cnn_top_cnn_top_Pipeline_M4 |        121 |        111 |       0 |   10 |  251 |      0 |      0 |          0 |
+|       grp_cnn_top_Pipeline_MO_fu_416     | cnn_rt2_cnn_top_cnn_top_Pipeline_MO |        536 |        528 |       0 |    8 |  193 |      0 |      0 |          1 |
+|         (grp_cnn_top_Pipeline_MO_fu_416) | cnn_rt2_cnn_top_cnn_top_Pipeline_MO |        496 |        488 |       0 |    8 |  191 |      0 |      0 |          0 |
+|   u_rom                                  |                            w10b_rom |        117 |        117 |       0 |    0 |   24 |      2 |      0 |          0 |
+|   u_s                                    |                               cs_f0 |       1964 |       1252 |       0 |  712 | 1124 |      0 |      0 |          0 |
++------------------------------------------+-------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+

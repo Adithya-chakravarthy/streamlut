@@ -1,0 +1,172 @@
+{
+ "started": "2026-12-07 17:02:19",
+ "host": "Windows-11-10.0.26300-SP0",
+ "python": "3.14.6",
+ "vivado": "C:\\Xilinx\\2025.1\\Vivado\\bin\\vivado.bat",
+ "cnn_ip": "C:\\streamlut_cnn\\es_f0_rt2_a35t\\hls\\impl\\ip",
+ "stim": "C:\\streamlut_cnn\\es_f0\\stim.txt",
+ "slot_s": 20,
+ "schedule": [
+  "IDLE",
+  "S100M",
+  "IDLE",
+  "CMAX",
+  "IDLE",
+  "S16K",
+  "IDLE",
+  "C16K",
+  "IDLE",
+  "REPLAY"
+ ],
+ "cnn_hls": {
+  "latency": 3306,
+  "interval": 3307,
+  "file": "C:\\streamlut_cnn\\es_f0_rt2_a35t\\hls\\syn\\report\\csynth.rpt"
+ },
+ "samples": {
+  "n": 3864,
+  "marked": 1364,
+  "first": 2
+ },
+ "vivado_exit": 0,
+ "sim": {
+  "passed": true,
+  "slots": [
+   {
+    "slot": 0,
+    "mode": "IDLE",
+    "cycles": 40004,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 0,
+    "c_dec": 0,
+    "ok": true
+   },
+   {
+    "slot": 1,
+    "mode": "S100M",
+    "cycles": 40000,
+    "s_in": 39999,
+    "s_out": 39987,
+    "c_done": 0,
+    "c_dec": 0,
+    "ok": true
+   },
+   {
+    "slot": 2,
+    "mode": "IDLE",
+    "cycles": 40000,
+    "s_in": 1,
+    "s_out": 13,
+    "c_done": 0,
+    "c_dec": 0,
+    "ok": true
+   },
+   {
+    "slot": 3,
+    "mode": "CMAX",
+    "cycles": 40000,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 12,
+    "c_dec": 12,
+    "ok": true
+   },
+   {
+    "slot": 4,
+    "mode": "IDLE",
+    "cycles": 40000,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 1,
+    "c_dec": 1,
+    "ok": true
+   },
+   {
+    "slot": 5,
+    "mode": "S16K",
+    "cycles": 40000,
+    "s_in": 6,
+    "s_out": 6,
+    "c_done": 0,
+    "c_dec": 0,
+    "ok": true
+   },
+   {
+    "slot": 6,
+    "mode": "IDLE",
+    "cycles": 40000,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 0,
+    "c_dec": 0,
+    "ok": true
+   },
+   {
+    "slot": 7,
+    "mode": "C16K",
+    "cycles": 40000,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 6,
+    "c_dec": 6,
+    "ok": true
+   },
+   {
+    "slot": 8,
+    "mode": "IDLE",
+    "cycles": 40000,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 1,
+    "c_dec": 1,
+    "ok": true
+   },
+   {
+    "slot": 9,
+    "mode": "REPLAY",
+    "cycles": 40000,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 0,
+    "c_dec": 0,
+    "ok": true
+   },
+   {
+    "slot": 10,
+    "mode": "IDLE",
+    "cycles": 40000,
+    "s_in": 0,
+    "s_out": 0,
+    "c_done": 0,
+    "c_dec": 0,
+    "ok": true
+   }
+  ],
+  "cnn_interval_min": 3288,
+  "cnn_interval_max": 3288,
+  "result": "PASS 0"
+ },
+ "build": {
+  "lut": 3874.0,
+  "ff": 3371.0,
+  "bram": 8.0,
+  "dsp": 6.0,
+  "lut_u_s": 1964,
+  "lut_u_c": 1695,
+  "lut_u_rom": 117,
+  "wns_ns": 0.65,
+  "timing_met": true,
+  "power_w": 0.201,
+  "dynamic_w": 0.129,
+  "static_w": 0.072,
+  "bitstream": "C:\\streamlut_w10b\\build\\w10b.bit",
+  "bit_sha256": "48c43bfdc87b641a4b471cc37b466ac169fd5509eecf200849281819b26944b1",
+  "bit_bytes": 2192132
+ },
+ "errors": [
+  "#     puts \"W10B ERROR: $msg\""
+ ],
+ "seconds": 168.0,
+ "finished": "2026-12-07 17:05:07"
+}
