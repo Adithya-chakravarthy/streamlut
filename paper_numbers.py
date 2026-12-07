@@ -111,10 +111,9 @@ if gap > 0.0125:
 
 base = W6B["questions"]["S4"]["best"]
 bf = [r for r in W6B["baseline"] if r["label"] == base]
-check_eq("best no-learning threshold is on the envelope", base.split("/")[0], "env")
 check("threshold, healthy vs damaged", float(np.mean([r["binary"]["test"]["macro_f1"] for r in bf])), .600)
-for r, p in zip(sorted(bf, key=lambda r: r["fold"]), (.69, .69, .42)):
-    check(f"threshold, fold {r['fold']}", r["binary"]["test"]["macro_f1"], p, 2)
+print(f"      (no longer in the letter) best threshold: {base}; per fold "
+      + "/".join(f"{r['binary']['test']['macro_f1']:.2f}" for r in sorted(bf, key=lambda r: r["fold"])))
 
 print("\nTable II: healthy-vs-damaged recall of each unseen healthy test bearing (mean of 5 seeds)")
 TAB2 = {"C-S": (.95, 1.00, .79, 1.00, 1.00, .99), "Cenv": (1.00, 1.00, .97, 1.00, .81, .75),
@@ -307,8 +306,8 @@ for name, (lut, ff, cyc, msps, pw) in LUTONLY.items():
 ut = (RES / "vitis_cnn" / "es_f0_rt2lut_s15" / "cnn_top_utilization_routed.rpt").read_text()
 check_eq("LUT-only CNN raw: LUTs as distributed RAM",
          int(re.search(r"\|\s*LUT as Distributed RAM\s*\|\s*(\d+)", ut).group(1)), 1496)
-check_eq("StreamLUT raw (XC7S15): shift-register LUTs", int(re.search(r"\|\s*LUT as Shift Register\s*\|\s*(\d+)",
-         (VIV / "cs_f0" / f"cs_f0_{S15}_util.txt").read_text()).group(1)), 712)
+print("      (no longer in the letter) StreamLUT raw (XC7S15) shift-register LUTs:",
+      int(re.search(r"\|\s*LUT as Shift Register\s*\|\s*(\d+)", (VIV / "cs_f0" / f"cs_f0_{S15}_util.txt").read_text()).group(1)))
 ratios = [LUTONLY[c][0] / vivado(d, S15)["lut"] for c, d in (("es_f0_rt2lut_s15", "cs_f0"), ("eenv_f0_rt2lut_s15", "cenv_f0"))]
 print(f"      LUT-only CNN / StreamLUT LUTs: {ratios[0]:.2f} (raw), {ratios[1]:.2f} (envelope)")
 check_eq("LUT-only CNN needs about twice StreamLUT's LUTs (1.9-2.25)", all(1.9 <= x <= 2.25 for x in ratios), True)

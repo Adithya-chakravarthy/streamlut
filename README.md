@@ -17,7 +17,7 @@ pip install numpy
 python paper_numbers.py
 ```
 
-The script reads only `results/` and recomputes every number in the letter's tables, accuracy, alarm, hardware, energy, verification and ECG statements: 284 checks, each printed next to the value in the letter. The confidence intervals use the same bootstrap function and seed as the notebooks, so they come out identical. The rows taken from the literature (Einhaus et al.) are not checked.
+The script reads only `results/` and recomputes every number in the letter's tables, accuracy, alarm, hardware, energy, verification and ECG statements: 279 checks, each printed next to the value in the letter. The confidence intervals use the same bootstrap function and seed as the notebooks, so they come out identical. The rows taken from the literature (Einhaus et al.) are not checked.
 
 ## Where each result comes from
 
