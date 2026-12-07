@@ -66,3 +66,9 @@ nbtest_root_w9/
 
 # Local test output of tests/test_w9b_glue.py
 nbtest_root_w9b/
+
+# Week 10a package (written by build_w10a_package.py)
+/streamlut_w10a.zip
+
+# Week 10b package (written by build_w10b_package.py)
+/streamlut_w10b.zip

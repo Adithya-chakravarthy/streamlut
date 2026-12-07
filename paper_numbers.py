@@ -273,6 +273,43 @@ check_eq("CNN RT interval range (cycles)", (min(HLS[n]["synth"]["interval_min"] 
                                             max(HLS[n]["synth"]["interval_min"] for n in CNN if "rt2" in n)), (3307, 3412))
 check_eq("CNN raw RT latency on the XC7S15 (abstract)", HLS["es_f0_rt2_s15"]["synth"]["latency_best"], 3307)
 s15 = {k: vivado(k, S15) for k in ("cs_f0", "cenv_f0")}
+print("  Week 10a: the real-time CNN with LUTs only (XC7S15) and StreamLUT on the XC7S6")
+W10A = load("w10a_summary.json")
+LUTONLY = {"es_f0_rt2lut_s15": (4252, 2442, 3367, .030, .076), "eenv_f0_rt2lut_s15": (4583, 2832, 3475, .029, .080)}
+for name, (lut, ff, cyc, msps, pw) in LUTONLY.items():
+    r = W10A["hls_builds"][name]
+    im, sy = r["impl"], r["synth"]
+    check_eq(f"CNN {name}: C simulation bit-exact", (r["csim"]["passed"], r["csim"]["mismatches"]), (True, 0))
+    check_eq(f"CNN {name}: LUT, FF, DSP, BRAM", (im["lut"], im["ff"], im["dsp"], im["bram"]), (lut, ff, 0, 0.0))
+    check_eq(f"CNN {name}: cycles per sample; timing met", (sy["interval_min"], im["timing_met"]), (cyc, True))
+    check(f"CNN {name}: million samples per second", 100 / sy["interval_min"], msps, 3)
+    check(f"CNN {name}: power", hls_power(name), pw, 3, " W")
+    assert (RES / "vitis_cnn" / name / "cnn_top_utilization_routed.rpt").exists()
+ut = (RES / "vitis_cnn" / "es_f0_rt2lut_s15" / "cnn_top_utilization_routed.rpt").read_text()
+check_eq("LUT-only CNN raw: LUTs as distributed RAM",
+         int(re.search(r"\|\s*LUT as Distributed RAM\s*\|\s*(\d+)", ut).group(1)), 1496)
+check_eq("StreamLUT raw (XC7S15): shift-register LUTs", int(re.search(r"\|\s*LUT as Shift Register\s*\|\s*(\d+)",
+         (VIV / "cs_f0" / f"cs_f0_{S15}_util.txt").read_text()).group(1)), 712)
+ratios = [LUTONLY[c][0] / vivado(d, S15)["lut"] for c, d in (("es_f0_rt2lut_s15", "cs_f0"), ("eenv_f0_rt2lut_s15", "cenv_f0"))]
+print(f"      LUT-only CNN / StreamLUT LUTs: {ratios[0]:.2f} (raw), {ratios[1]:.2f} (envelope)")
+check_eq("LUT-only CNN needs about twice StreamLUT's LUTs (1.9-2.25)", all(1.9 <= x <= 2.25 for x in ratios), True)
+S6 = "xc7s6csga225-1"
+for d, pct, f in (("cs_f0", 55, 117), ("cenv_f0", 57, 120)):
+    v = vivado(d, S6)
+    u6 = (VIV / d / f"{d}_{S6}_util.txt").read_text()
+    avail = int(re.search(r"\|\s*Slice LUTs\s*\|(?:[^|\n]*\|){3}\s*(\d+)", u6).group(1))
+    check_eq(f"XC7S6 StreamLUT {d}: LUT, DSP, BRAM; LUTs available", (int(v["lut"]), int(v["dsp"]), v["bram"], avail),
+             ({"cs_f0": 2044, "cenv_f0": 2122}[d], 0, 0.0, 3750))
+    check(f"XC7S6 StreamLUT {d}: share of the LUTs", 100 * v["lut"] / avail, pct, 0, " %")
+    check(f"XC7S6 StreamLUT {d}: fmax", 1000 / (10 - v["wns"]), f, 0, " MHz")
+    assert W10A["vivado_builds"][f"{d}_s6"]["timing_met"]
+u6 = (VIV / "cs_f0" / f"cs_f0_{S6}_util.txt").read_text()
+check_eq("XC7S6: block RAMs available", int(re.search(r"\|\s*Block RAM Tile\s*\|(?:[^|\n]*\|){3}\s*(\d+)", u6).group(1)), 5)
+check_eq("XC7S6: neither CNN build would fit (BRAM 6 > 5; LUT-only 4252 > 3750)",
+         (HLS["es_f0_rt2_s15"]["impl"]["bram"] / 2 > 5, LUTONLY["es_f0_rt2lut_s15"][0] > 3750), (True, True))
+fmax_all = [1000 / (10 - vivado(d, p)["wns"]) for d, p in builds] + [1000 / (10 - vivado(d, S6)["wns"]) for d in ("cs_f0", "cenv_f0")]
+check("StreamLUT lowest Fmax, all builds incl. XC7S6", min(fmax_all), 110, 0, " MHz")
+check("StreamLUT highest Fmax, all builds incl. XC7S6", max(fmax_all), 123, 0, " MHz")
 check_eq("XC7S15: StreamLUT raw minus CNN raw RT (LUT, FF)",
          (int(s15["cs_f0"]["lut"]) - HLS["es_f0_rt2_s15"]["impl"]["lut"],
           HLS["es_f0_rt2_s15"]["impl"]["ff"] - int(s15["cs_f0"]["ff"])), (370, 990))
@@ -326,6 +363,42 @@ check("best StreamLUT macro-F1 on ECG", max(f1[l] for l in ("C-S", "Cenv", "Cd")
 check("lowest CNN macro-F1 on ECG", min(f1[l] for l in ("E-S", "Eenv", "Ed")), .77, 2)
 check("highest CNN macro-F1 on ECG", max(f1[l] for l in ("E-S", "Eenv", "Ed")), .78, 2)
 
+# ---------------------------------------------------------------- energy on the board (Week 10b)
+print("\nEnergy per decision on the Cmod A7 (Week 10b: INA219 at the board's 5-V input)")
+from streamlut import w10b_log as WL  # noqa: E402
+B10, EN = load("w10b/w10b_build.json"), load("w10b/w10b_energy.json")
+check_eq("energy-test design: xsim check passed; timing met", (B10["sim"]["passed"], B10["build"]["timing_met"]), (True, True))
+ii = B10["sim"]["cnn_interval_min"]
+check_eq("CNN cycles per decision back to back, RTL simulation (min = max)", (ii, B10["sim"]["cnn_interval_max"]), (3288, 3288))
+LOG = sorted((RES / "w10b").glob("w10b_log_*.csv"))[-1]
+rows, notes = WL.parse_lines(LOG.read_text().splitlines())
+RE = WL.analyze(rows, ii=ii, notes=notes)
+check_eq("analysis re-run from the raw log equals the saved result", RE["energy_per_decision"], EN["energy_per_decision"])
+check_eq("no warnings (unconfigured FPGA, unknown modes, missing segments)", RE["warnings"], [])
+m10, e10 = RE["modes"], RE["energy_per_decision"]
+check_eq("INA219 conversions per second, 'about 950' (940-960)", 940 <= RE["conversions"] / RE["logged_s"] <= 960, True)
+check("minutes logged", RE["logged_s"] / 60, 22, 0, " min")
+check("board idle power", RE["idle"]["power_mw"], 282, 0, " mW")
+check("StreamLUT at one sample per clock, extra power net of the sample memory", m10["S100M"]["delta_mw"] - m10["REPLAY"]["delta_mw"], 45.7, 1, " mW")
+check("reading the stored samples (REPLAY)", m10["REPLAY"]["delta_mw"], 7.4, 1, " mW")
+check("StreamLUT energy per decision", e10["streamlut_core_100msps_nj"], 0.46, 2, " nJ")
+check("CNN extra power at 16 kHz", m10["C16K"]["delta_mw"], 2.4, 1, " mW")
+check("CNN extra power back to back", m10["CMAX"]["delta_mw"], 4.5, 1, " mW")
+check("CNN energy per decision at 16 kHz", e10["cnn_16khz_nj"], 149, 0, " nJ")
+check("CNN energy per decision back to back", e10["cnn_max_nj"], 149, 0, " nJ")
+ratio = e10["cnn_16khz_nj"] / e10["streamlut_core_100msps_nj"]
+print(f"      CNN / StreamLUT energy per decision: {ratio:.1f} (back to back: {e10['cnn_max_nj'] / e10['streamlut_core_100msps_nj']:.1f})")
+check_eq("that ratio is 'about 330' (320-340)", 320 <= ratio < 340, True)
+check("StreamLUT extra power at 16 kHz", m10["S16K"]["delta_mw"] * 1000, 6, 0, " uW")
+check("its standard error over the 20-s periods", m10["S16K"]["delta_se_mw"] * 1000, 7, 0, " uW")
+check_eq("StreamLUT at 16 kHz not resolved (|extra| < 2 standard errors)", m10["S16K"]["resolved"], False)
+check_eq("consistent with 0.46 nJ x 16 kHz (within 2 standard errors)",
+         abs(m10["S16K"]["delta_mw"] - e10["streamlut_core_100msps_nj"] * 16000 * 1e-6) < 2 * m10["S16K"]["delta_se_mw"], True)
+for a in (3, 5, 8):                                                     # robustness: more of each period dropped
+    ra = WL.analyze(rows, ii=ii, discard_s=a, tail_s=1.0 if a > 3 else 0.5)["energy_per_decision"]
+    check_eq(f"rounded results unchanged when the first {a} s of each period are dropped",
+             (round(ra["streamlut_core_100msps_nj"], 2), round(ra["cnn_16khz_nj"]), round(ra["cnn_max_nj"])), (0.46, 149, 149))
+
 # ---------------------------------------------------------------- arithmetic of Section II
 print("\nArithmetic (Section II)")
 C = (128, 128, 64, 32, 32)
@@ -339,6 +412,12 @@ check_eq("CNN MACs per sample (envelope: two more input channels)", sum(cnn) + 3
 check_eq("CNN MACs per decision, window replay", sum(m * 3 ** (4 - i) for i, m in enumerate(cnn[:5])) + cnn[5], 34656)
 check_eq("clock cycles per sample at 16 kHz and 100 MHz", 100_000_000 // 16_000, 6250)
 check("window bits (683 samples x 32 thermometer bits), thousands", 683 * 32 / 1000, 21.9, 1)
+# the CNN's delay lines: two per layer, D_i samples of CI_i inputs each; 8-bit activations after layer 0
+for m in ("es_f0", "eenv_f0"):
+    hb = W9["hls"][m]                                                # inputs of layer 0 and the widths, as built
+    ci0, w0, ab = len(hb["in_shift"]), hb["bounds"]["in_bits"], hb["bounds"]["a_bits"]
+    bits = 2 * 1 * ci0 * w0 + 2 * sum(d[1:]) * 16 * ab
+    check(f"CNN {m}: delay-line bits, thousands", bits / 1000, 87, 0, " k")
 
 print(f"\n{len(BAD)} disagreement(s) with the letter" + (": " + "; ".join(BAD) if BAD else ""))
 sys.exit(1 if BAD else 0)

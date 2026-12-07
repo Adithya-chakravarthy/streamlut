@@ -28,11 +28,13 @@ The script reads only `results/` and recomputes every number in the letter's tab
 | Bearings behind each test episode (for the bootstrap) | `notebooks/paper2_pu_episode_map.ipynb` | `results/pu_episode_bearings.json` |
 | Table III, StreamLUT rows; cost model; Fmax | Week 7 (Vivado out-of-context builds of `hardware/streamlut_verilog/`) | `results/vivado_streamlut/`, `results/w7_report.json` |
 | Table III, CNN rows | Week 9 (FAST) and the RT2 rebuild (Vitis HLS 2025.1) | `results/hls_summary.json`, `results/vitis_cnn/` |
+| Table III, CNN RT-LUT rows; StreamLUT on the XC7S6 | Week 10a (Vitis HLS 2025.1 `-DRT2 -DLUTONLY`; Vivado out of context) | `results/w10a_summary.json`, `results/vitis_cnn/*_rt2lut_s15/`, `results/vivado_streamlut/*/*_xc7s6csga225-1_*.txt` |
+| Measured energy per decision | Week 10b (Cmod A7, INA219 on the VU pin) | `hardware/w10b/`, `streamlut/w10b_host.py`, `streamlut/w10b_log.py` (results to come) |
 | Verilator simulation of every test sample | Week 7 | `results/w7_report.json` |
 | Board test (Cmod A7, 2-Mbaud UART) | Week 8 | `results/board_report.json`, `results/w8_report.json` |
 | Limitations: ECG (MIT-BIH AFDB) | Weeks 6 and 6c | `results/w6_report.json`, `results/w6c_report.json` |
 
-The trained models themselves are not stored here (`*.pt` is ignored). The seed-0 StreamLUT models of all three folds are in `hardware/streamlut_verilog/` in the form the FPGA runs (truth tables as LUT6 INIT values), and the fold-0 CNNs in `hardware/cnn_hls/` (8-bit weights in the C++).
+The trained models themselves are not stored here (`*.pt` is ignored). The seed-0 StreamLUT models of all three folds are in `hardware/streamlut_verilog/` in the form the FPGA runs (truth tables as LUT6 INIT values), and the fold-0 CNNs in `hardware/cnn_hls/` (8-bit weights in `cnn_params.h`).
 
 ## Development record, by week
 
@@ -77,6 +79,8 @@ The work was run week by week. Each step's questions and decision rules were wri
   - Three forms of the same arithmetic, built on the XC7A35T and XC7S15 at 100 MHz: FAST (the 48 products of an output channel in parallel), RT (one multiply-accumulate per clock, nested loops) and RT2 (as RT, one flat loop per layer).
   - Vitis HLS 2025.1 crashed on all four RT builds (in its own range-analysis pass, after the C simulation had passed). RT2 was added on 6 Dec and built on both FPGAs; `hardware/cnn_hls/` holds the C++ and scripts of that rebuild exactly as run. The letter's real-time CNN rows are RT2.
 - **Week 9b (laptop):** the 8-bit CNN (the width Week 9 chose, as built for the FPGA) for all five seeds, scored with the integer decision stage, and Week 6b's comparisons redone with it (H1: 8-bit against float; H2: StreamLUT against the CNN, significant only if the CI excludes 0 with both CNN versions; H3: unseen healthy bearings read correctly). No training. The letter's accuracy tables use these runs for the CNN.
+- **Week 10a (Windows):** two extra hardware comparisons, no training (`build_w10a_package.py`, `streamlut/w10a_host.py`). StreamLUT raw and envelope (fold 0) out of context on the XC7S6, the smallest Spartan-7; and the RT2 CNN with every memory in LUTs and its multipliers in logic (`-DRT2 -DLUTONLY`, "RT-LUT") on the XC7S15, with a Vitis C simulation first.
+- **Week 10b (Windows, Cmod A7, Arduino Nano, INA219):** the energy per decision (`build_w10b_package.py`, `hardware/w10b/`). One design holds StreamLUT (cs_f0) and the RT2 CNN (es_f0, the Week 9 HLS IP), fed from the CNN's test stimulus stored on chip; it switches every 20 s between idle, StreamLUT at 16 kHz and at 100 MS/s, the sample memory alone, and the CNN at 16 kHz and back to back, and shows the mode on three pins. `w10b_host.py` checks the design in xsim and builds it; the Nano (`w10b_ina219_logger.ino`) sums the INA219's conversions per 250-ms window and mode; `w10b_log.py` logs them and compares each mode with the idle slots around it.
 - **Laptop GPU check:** a one-time notebook that verifies the code on the user's own GPU (WSL2 Ubuntu): self-tests, speed and memory of every model kind, and integer exactness.
 
 **Not done:** energy measured on the board. The letter reports Vivado's power estimates and says so.
@@ -150,6 +154,8 @@ The work was run week by week. Each step's questions and decision rules were wri
   - `test_w8_glue.py`: runs every Week 8 notebook cell with the simulators replaced by the board's Python model (`board.emulate`) on the same files, then runs `board_host.py` on the folder it wrote against a fake board.
   - `test_w9_glue.py`: runs every Week 9 notebook cell with the NumPy stand-in for torch and tiny CNNs (float check, fixed point, accuracy, width rule, C++ in all three forms checked with g++, the Tcl files), then `hls_host.py` with a stand-in for Vitis that writes its report formats.
   - `test_w9b_glue.py`: runs every Week 9b notebook cell on the Week 6b and Week 9 test output (seed 0 must reproduce Week 9, resume, the float-CNN comparisons must reproduce Week 6b, H3 against a direct count).
+  - `test_w10a_package.py`: the Week 10a package, the LUT-only pragmas (RT, RT2 and FAST unchanged after the preprocessor), the host with stand-ins for Vivado and Vitis.
+  - `test_w10b_package.py`: the Week 10b package; the ports and pins of the energy-test design; a cycle model of its control logic against the testbench's checks; the host with stand-ins for Vivado, Vitis and the programmer; the analysis on a synthetic log; the sketch against an Arduino stub.
   - `test_board_host.py`: `board_host.py` against a fake serial port backed by `board.emulate`: all pass, window mode, a corrupted byte (located), a lost byte (flagged), the wrong bitstream (ID check).
   - `test_w6b_glue.py`: runs every Week 6b notebook cell on the Week 5d test output with tiny models (seed-0 re-scoring that must reproduce Weeks 5c/5d exactly, two trained seeds, integer stage, baseline, summary, resume).
 
@@ -226,6 +232,8 @@ python tests/test_board_host.py
 python tests/test_w8_glue.py
 python tests/test_w9_glue.py
 python tests/test_w9b_glue.py
+python tests/test_w10a_package.py
+python tests/test_w10b_package.py
 python paper_numbers.py
 ```
 
