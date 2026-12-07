@@ -901,34 +901,45 @@ V14 = dict(ema_bits=12, theta=0.0, k=1)
 
 
 def evaluate_run_v14(val_scores, val_eps, test_scores, test_eps, P=None, n_classes=N_CLASSES,
-                     group_of=None, b=V14["ema_bits"], curve_bits=(0, 8, 10, 12)):
+                     group_of=None, b=V14["ema_bits"], curve_bits=(0, 8, 10, 12), stage="float",
+                     light=False):
     """Test (and validation) metrics at the fixed v1.4 decision stage, the same metrics with no
     decision stage (plain argmax of the raw scores), per-episode statistics of both for paired
-    comparisons, and two test curves for the figures (theta at b, and b at theta = 0)."""
+    comparisons, and two test curves for the figures (theta at b, and b at theta = 0).
+
+    stage="int" (W6b): the scores are integer popcounts and the running average is the FPGA's
+    integer one (ema_int); the argmax of its accumulators, ties to the lower class index, is the
+    hardware decision. light=True leaves out the per-run CIs and the curves (W6b computes pooled
+    bearing-and-seed CIs instead)."""
     from . import protocol
     P = P or protocol.PROTOCOL
-    vs = [ema(sc, b) for sc in val_scores]
-    ts = [ema(sc, b) for sc in test_scores]
+    if stage == "int":
+        vs, ts = ema_int(val_scores, b), ema_int(test_scores, b)
+    else:
+        vs, ts = [ema(sc, b) for sc in val_scores], [ema(sc, b) for sc in test_scores]
     st = protocol.evaluate(ts, test_eps, 0.0, 1, n_classes, P)
     st_raw = protocol.evaluate(test_scores, test_eps, 0.0, 1, n_classes, P)
     clusters = [int(e["cluster"]) for e in test_eps]
-    thetas = protocol.theta_grid(np.concatenate([protocol.margins(sc) for sc in vs]), P)
     cm = sum(x["cm"] for x in st)
     recall = (np.diag(cm[:, :n_classes]) / np.maximum(cm.sum(1), 1)).tolist()
     present = cm.sum(1) > 0
-    return dict(
-        stage=dict(ema_bits=int(b), theta=0.0, k=1),
+    out = dict(
+        stage=dict(ema_bits=int(b), theta=0.0, k=1) if stage == "float" else dict(ema_bits=int(b), theta=0.0, k=1,
+                                                                                    arithmetic="int"),
         val=protocol.aggregate(protocol.evaluate(vs, val_eps, 0.0, 1, n_classes, P)),
-        test=protocol.aggregate(st), test_ci=protocol.cluster_bootstrap(st, clusters, n_boot=P["n_boot"]),
-        test_raw=protocol.aggregate(st_raw),
-        curve_theta=protocol.sweep(ts, test_eps, thetas, 1, n_classes, P),
-        curve_bits=[dict(protocol.aggregate(protocol.evaluate([ema(sc, bb) for sc in test_scores], test_eps,
-                                                               0.0, 1, n_classes, P)), ema_bits=int(bb))
-                    for bb in curve_bits],
+        test=protocol.aggregate(st), test_raw=protocol.aggregate(st_raw),
         test_confusion=cm.tolist(), test_recall_per_class=recall,
         balanced_acc=float(np.mean(np.asarray(recall)[present])),
         episode_stats=stats_to_json(st), episode_stats_raw=stats_to_json(st_raw), clusters=clusters,
         test_diag=run_diagnostics([protocol.commit(sc, 0.0, 1) for sc in ts], test_eps, P, group_of, n_classes))
+    if not light:
+        thetas = protocol.theta_grid(np.concatenate([protocol.margins(sc) for sc in vs]), P)
+        out.update(test_ci=protocol.cluster_bootstrap(st, clusters, n_boot=P["n_boot"]),
+                   curve_theta=protocol.sweep(ts, test_eps, thetas, 1, n_classes, P),
+                   curve_bits=[dict(protocol.aggregate(protocol.evaluate([ema(sc, bb) for sc in test_scores],
+                                                                         test_eps, 0.0, 1, n_classes, P)),
+                                    ema_bits=int(bb)) for bb in curve_bits])
+    return out
 
 
 def stratified_bootstrap(runs_a, runs_b=None, n_boot=1999, seed=0,
@@ -1055,6 +1066,288 @@ def g0b_evidence(runs, sat_limit=0.99, excess_limit=0.05, P=None):
     return dict(per_model=rows, best=best, checked=[f"{r['model']}-{r['size']}" for r in checked],
                 sat_limit=sat_limit, excess_limit=excess_limit, not_saturated=sat_ok,
                 no_splice_artefacts=art_ok, auto_pass=bool(sat_ok and art_ok))
+
+
+# ---- W6b (6 Dec 2026): the FPGA's integer decision stage, the bearing-and-seed bootstrap, and a
+# ---- no-learning baseline. ----
+def ema_int(score_list, b=V14["ema_bits"], batch=32):
+    """The FPGA's running average on integer scores (popcounts), per class and per stream:
+    Z <- Z + s - (Z >> b), with Z = 0 at the start of the stream. Z / 2**b tracks the float
+    running average (ema) from above by less than one score unit. Returns int64 arrays."""
+    out = []
+    for i in range(0, len(score_list), batch):
+        part = [np.asarray(s) for s in score_list[i:i + batch]]
+        for s in part:
+            assert np.issubdtype(s.dtype, np.integer), "ema_int needs integer scores (popcounts)"
+        L = [len(s) for s in part]
+        T, C = max(L), part[0].shape[1]
+        S = np.zeros((T, len(part), C), np.int32)
+        for j, s in enumerate(part):
+            S[:L[j], j] = s
+        Z = np.zeros((len(part), C), np.int64)
+        Zs = np.empty((T, len(part), C), np.int64)
+        for t in range(T):
+            Z += S[t] - (Z >> b)
+            Zs[t] = Z
+        out += [Zs[:L[j], j].copy() for j in range(len(part))]
+    return out
+
+
+def popcounts(scores, tau):
+    """Integer popcounts per class from an integer DWN's scores (popcount / tau)."""
+    s = np.asarray(scores, np.float64) * float(tau)
+    c = np.rint(s)
+    assert s.size == 0 or np.abs(s - c).max() < 1e-3, "these scores are not popcount / tau"
+    return c.astype(np.int64)
+
+
+def binary_counts(counts):
+    """(T, C) integer class scores -> (T, 2): [normal, max over the fault classes], as binary_scores."""
+    c = np.asarray(counts, np.int64)
+    return np.stack([c[:, 0], c[:, 1:].max(axis=1)], axis=1)
+
+
+def decisions_differ(float_scores, counts, b=V14["ema_bits"]):
+    """Samples whose v1.4 decision differs between the float and the integer running average."""
+    n = d = 0
+    for sf, z in zip([ema(s, b) for s in float_scores], ema_int(counts, b)):
+        d += int((np.argmax(sf, axis=1) != np.argmax(z, axis=1)).sum())
+        n += len(z)
+    return dict(samples=n, differ=d, share=d / max(n, 1))
+
+
+def _bearing_rows(run, task):
+    C = 2 if task == "binary" else 3
+    return {b: (int(g["true"]), np.asarray(g["counts"][:C + 1], np.int64))
+            for b, g in run[task]["test_diag"]["groups"].items()}
+
+
+def bearing_bootstrap(runs_a, runs_b=None, task="binary", n_boot=1999, seed=0):
+    """Fold-mean test macro-F1 of a (or a - b) with a bearing-and-seed bootstrap.
+
+    runs_a, runs_b: lists over seeds of {fold: run}. Each draw resamples whole test bearings,
+    healthy ones included, with replacement within each fold and 3-class stratum (H, IR, OR;
+    the same draw for both models), and resamples each model's seeds with replacement. A
+    draw's value is the mean over the drawn seeds of the fold-mean macro-F1, computed from the
+    summed per-bearing confusion rows (they reproduce the run's test confusion exactly)."""
+    from . import protocol
+    C = 2 if task == "binary" else 3
+    folds = sorted(runs_a[0])
+    models = [runs_a] + ([runs_b] if runs_b else [])
+    names, strata, M = [], [], []          # per fold: bearing names, strata (index lists), per model (S, nb, C, C+1)
+    for f in folds:
+        g3 = runs_a[0][f]["three"]["test_diag"]["groups"]
+        nm = sorted(g3)
+        names.append(nm)
+        st = {}
+        for i, bname in enumerate(nm):
+            st.setdefault(int(g3[bname]["true"]), []).append(i)
+        strata.append([np.asarray(st[k]) for k in sorted(st)])
+        per_model = []
+        for runs in models:
+            arr = np.zeros((len(runs), len(nm), C, C + 1), np.int64)
+            for s, rs in enumerate(runs):
+                rows = _bearing_rows(rs[f], task)
+                assert sorted(rows) == nm, "the runs do not share their test bearings"
+                for i, bname in enumerate(nm):
+                    t, c = rows[bname]
+                    arr[s, i, t] = c
+            per_model.append(arr)
+        M.append(per_model)
+
+    def value(sel, seeds):
+        v = []
+        for m, sd in enumerate(seeds):
+            per_seed = [np.nanmean([protocol.macro_f1(M[fi][m][s][sel[fi]].sum(0)) for fi in range(len(folds))])
+                        for s in sd]
+            v.append(float(np.mean(per_seed)))
+        return v[0] - v[1] if len(v) == 2 else v[0]
+
+    every = [np.arange(len(nm)) for nm in names]
+    all_seeds = [np.arange(len(r)) for r in models]
+    point = value(every, all_seeds)
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(n_boot):
+        sel = [np.concatenate([g[rng.integers(len(g), size=len(g))] for g in st]) for st in strata]
+        sd = [rng.integers(len(r), size=len(r)) for r in models]
+        draws.append(value(sel, sd))
+    lo, hi = np.percentile(draws, [2.5, 97.5])
+    per_fold = []
+    for fi in range(len(folds)):
+        vv = [float(np.mean([protocol.macro_f1(M[fi][m][s].sum(0)) for s in range(len(models[m]))]))
+              for m in range(len(models))]
+        per_fold.append(vv[0] - vv[1] if len(vv) == 2 else vv[0])
+    per_seed = [[float(np.nanmean([protocol.macro_f1(M[fi][m][s].sum(0)) for fi in range(len(folds))]))
+                 for s in range(len(models[m]))] for m in range(len(models))]
+    return dict(point=point, ci=[float(lo), float(hi)], excludes_0=bool(lo > 0 or hi < 0), per_fold=per_fold,
+                per_seed=per_seed, n_seeds=[len(r) for r in models], n_boot=n_boot)
+
+
+# No-learning baseline (W6b): a threshold on one trailing-window statistic of the 12-bit codes,
+# set on the fold's training measurements, then the same v1.4 decision stage as every model.
+BASE_W = 4096                          # 256 ms at 16 kHz, the v1.4 time constant
+BASE_FEATURES = ("rms", "env", "kurt")
+BASE_VARIANTS = ("one", "speed")       # one threshold, or one per speed (the speed bit Cenv reads)
+
+
+def window_features(codes, W=BASE_W, env_len=ENV_LEN):
+    """Per sample, over the last W samples (fewer at the start): RMS of the codes, mean of the
+    16-sample |dx| envelope (the env front end's signal), and kurtosis (central 4th moment over
+    the squared variance; 3 for Gaussian noise). Exact integer window sums."""
+    x = np.asarray(codes, np.int64)
+    T = len(x)
+    idx = np.arange(1, T + 1)
+    lo = np.maximum(idx - W, 0)
+    n = np.minimum(idx, W).astype(np.float64)
+
+    def wsum(v):
+        c = np.concatenate([[0], np.cumsum(v)])
+        return (c[idx] - c[lo]).astype(np.float64)
+
+    s1, s2, s3, s4 = wsum(x), wsum(x * x), wsum(x ** 3), wsum(x ** 4)
+    mu = s1 / n
+    m2 = np.maximum(s2 / n - mu ** 2, 1e-12)
+    m4 = s4 / n - 4 * mu * s3 / n + 6 * mu ** 2 * s2 / n - 3 * mu ** 4
+    return dict(rms=np.sqrt(s2 / n), env=wsum(envelope_np(x, env_len)) / n, kurt=m4 / m2 ** 2)
+
+
+def best_threshold(v_normal, v_fault):
+    """The cut and direction (fault if v > thr, sign +1; or v < thr, sign -1) with the highest
+    balanced accuracy on these samples."""
+    v = np.concatenate([np.asarray(v_normal, np.float64), np.asarray(v_fault, np.float64)])
+    y = np.concatenate([np.zeros(len(v_normal)), np.ones(len(v_fault))])
+    o = np.argsort(v, kind="mergesort")
+    v, y = v[o], y[o]
+    nn, nf = len(v_normal), len(v_fault)
+    cf = np.concatenate([[0.0], np.cumsum(y)])              # faults among the i smallest values
+    cn = np.arange(len(v) + 1) - cf
+    bal = 0.5 * ((nf - cf) / nf + cn / nn)                  # cut before value i, fault above
+    ok = np.ones(len(v) + 1, bool)
+    ok[1:-1] = v[1:] != v[:-1]
+    score = np.where(ok, np.maximum(bal, 1 - bal), -1.0)
+    i = int(np.argmax(score))
+    edge = lambda j: v[0] - 1.0 if j == 0 else (v[-1] + 1.0 if j == len(v) else 0.5 * (v[j - 1] + v[j]))
+    sign = 1 if bal[i] >= 1 - bal[i] else -1
+    return dict(thr=float(edge(i)), sign=sign, bal_acc=float(score[i]))
+
+
+def baseline_thresholds(train, side, W=BASE_W, every=16):
+    """Per feature and variant: threshold(s) from the training measurements (full windows only,
+    every 16th sample). train: {class: [codes]}, side: {class: [speed bit]}; class 0 = healthy."""
+    vals = {k: {0: [], 1: []} for k in BASE_FEATURES}
+    spd = {0: [], 1: []}
+    for c in sorted(train):
+        y = int(c > 0)
+        for codes, sp in zip(train[c], side[c]):
+            ft = window_features(codes, W)
+            for k in BASE_FEATURES:
+                vals[k][y].append(ft[k][W - 1::every])
+            spd[y].append(np.full(len(ft["rms"][W - 1::every]), int(sp), np.int8))
+    spd = {y: np.concatenate(v) for y, v in spd.items()}
+    out = {}
+    for k in BASE_FEATURES:
+        v = {y: np.concatenate(vals[k][y]) for y in (0, 1)}
+        one = best_threshold(v[0], v[1])
+        per = {}
+        for s in (0, 1):
+            if (spd[0] == s).any() and (spd[1] == s).any():
+                per[s] = best_threshold(v[0][spd[0] == s], v[1][spd[1] == s])
+            else:
+                per[s] = one
+        out[k] = dict(one=one, speed=per)
+    return out
+
+
+def baseline_scores(codes, thr, feature, variant, speed, W=BASE_W, ft=None):
+    """(T, 2) scores [0, sign * (feature - threshold)]: the v1.4 stage then decides 'damaged' where
+    the running average of the signed distance is above 0. ft: window_features(codes), if known."""
+    t = thr[feature]["one"] if variant == "one" else thr[feature]["speed"][int(speed)]
+    ft = window_features(codes, W) if ft is None else ft
+    g = t["sign"] * (ft[feature] - t["thr"])
+    return np.stack([np.zeros(len(g)), g], axis=1).astype(np.float32)
+
+
+def self_test_w6b(verbose=True):
+    """The W6b additions on hand-made and random cases."""
+    from . import protocol
+    rng = np.random.default_rng(6)
+    # integer running average: the recursion, exactly; and within one unit above the float one
+    s = [rng.integers(0, 135, size=(n, 3)) for n in (5000, 3000, 1)]
+    z = ema_int(s, 12, batch=2)
+    for si, zi in zip(s, z):
+        Z, ref = np.zeros(3, np.int64), np.empty((len(si), 3), np.int64)
+        for t in range(len(si)):
+            Z = Z + si[t] - (Z >> 12)
+            ref[t] = Z
+        assert np.array_equal(zi, ref)
+        dev = zi / 4096.0 - ema(si.astype(np.float32), 12).astype(np.float64)
+        assert dev.min() > -1e-3 and dev.max() < 1 + 1e-3, (dev.min(), dev.max())
+    # ties go to the lower class index (the hardware's comparator), and the commit rule agrees
+    tie = np.array([[7, 7, 3], [2, 9, 9], [5, 5, 5]], np.int64)
+    assert protocol.commit(tie.astype(np.float64), 0.0, 1).tolist() == [0, 1, 0]
+    assert binary_counts(np.array([[3, 1, 4], [5, 9, 2]])).tolist() == [[3, 4], [5, 9]]
+    assert popcounts(np.array([[3, 1]]) / 3.86, 3.86).tolist() == [[3, 1]]
+    dd = decisions_differ([si.astype(np.float32) for si in s], s)
+    assert dd["samples"] == 8001 and 0 <= dd["differ"] < 8001 * 0.05
+    # window features against direct formulas
+    x = rng.integers(-300, 300, 9000)
+    ft = window_features(x, W=1000)
+    for t in (0, 10, 999, 1000, 4567, 8999):
+        w = x[max(0, t - 999):t + 1].astype(np.float64)
+        e = envelope_np(x)[max(0, t - 999):t + 1]
+        mu, var = w.mean(), w.var()
+        assert abs(ft["rms"][t] - np.sqrt((w ** 2).mean())) < 1e-6 * max(1.0, ft["rms"][t])
+        assert abs(ft["env"][t] - e.mean()) < 1e-6 * max(1.0, ft["env"][t])
+        if var > 0:
+            assert abs(ft["kurt"][t] - ((w - mu) ** 4).mean() / var ** 2) < 1e-6 * max(1.0, ft["kurt"][t])
+    g = window_features(rng.normal(0, 200, 200000).round().astype(np.int64))["kurt"][BASE_W:]
+    assert 2.7 < np.median(g) < 3.3                       # Gaussian noise: kurtosis about 3
+    # thresholds: the separating cut, both directions, and ties
+    bt = best_threshold([1, 2, 3], [5, 6, 7])
+    assert bt == dict(thr=4.0, sign=1, bal_acc=1.0)
+    bt = best_threshold([5, 6, 7], [1, 2, 3])
+    assert bt["sign"] == -1 and bt["thr"] == 4.0 and bt["bal_acc"] == 1.0
+    assert best_threshold([1, 1, 1], [1, 1, 1])["bal_acc"] == 0.5
+    tr = {0: [rng.normal(0, 50, 20000).round().astype(np.int64) for _ in range(2)],
+          1: [rng.normal(0, 150, 20000).round().astype(np.int64) for _ in range(2)]}
+    th = baseline_thresholds(tr, {0: [0, 1], 1: [0, 1]})
+    assert th["rms"]["one"]["sign"] == 1 and 50 < th["rms"]["one"]["thr"] < 150 and th["rms"]["one"]["bal_acc"] > 0.99
+    sc = baseline_scores(tr[1][0], th, "rms", "speed", 1)
+    assert sc.shape == (20000, 2) and (sc[BASE_W:, 1] > 0).mean() > 0.99
+    # bearing-and-seed bootstrap: point = fold mean of the run's own F1; one seed, a = b -> 0
+    def fake(f, seed, swap=False):
+        g = {}
+        for bname, t3, good in (("K001", 0, 90), ("K002", 0, 60 if swap else 95), ("KI01", 1, 80), ("KA01", 2, 70)):
+            t2 = int(t3 > 0)
+            g[bname] = (t3, t2, good)
+        r = {}
+        for task, C in (("binary", 2), ("three", 3)):
+            groups = {}
+            cm = np.zeros((C, C + 1), np.int64)
+            for bname, (t3, t2, good) in g.items():
+                t = t2 if task == "binary" else t3
+                c = np.zeros(C + 1, np.int64)
+                c[t] = good + seed
+                c[(t + 1) % C] = 100 - good
+                groups[bname] = dict(true=t, counts=c.tolist())
+                cm[t] += c
+            r[task] = dict(test_diag=dict(groups=groups), test=dict(macro_f1=protocol.macro_f1(cm)))
+        return r
+    A = [{f: fake(f, s) for f in range(3)} for s in range(3)]
+    B = [{f: fake(f, s, swap=True) for f in range(3)} for s in range(2)]
+    one = bearing_bootstrap(A[:1], task="three", n_boot=50)
+    assert abs(one["point"] - A[0][0]["three"]["test"]["macro_f1"]) < 1e-12
+    same = bearing_bootstrap(A[:1], A[:1], task="binary", n_boot=50)
+    assert same["point"] == 0 and same["ci"] == [0.0, 0.0]
+    diff = bearing_bootstrap(A, B, task="binary", n_boot=200)
+    want = np.mean([A[s][0]["binary"]["test"]["macro_f1"] for s in range(3)]) - \
+        np.mean([B[s][0]["binary"]["test"]["macro_f1"] for s in range(2)])
+    assert abs(diff["point"] - want) < 1e-12 and diff["point"] > 0 and diff["ci"][0] <= diff["point"] <= diff["ci"][1]
+    assert diff["n_seeds"] == [3, 2] and len(diff["per_fold"]) == 3 and len(diff["per_seed"][0]) == 3
+    if verbose:
+        print("W6b helpers self-test: PASS (integer running average, bootstrap, no-learning baseline)")
+    return True
 
 
 def self_test(verbose=True):
@@ -1257,6 +1550,7 @@ def self_test(verbose=True):
     assert len(g["paired"]) == 2 * 2 + 2
     import json
     json.loads(json.dumps(jsonable(g)))
+    self_test_w6b(verbose=False)
     if verbose:
         print("pilot helpers self-test: PASS (R = %d, %d A' delays)" % (R, len(delays_a(R))))
     return True
