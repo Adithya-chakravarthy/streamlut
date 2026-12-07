@@ -1,0 +1,86 @@
+[
+ {
+  "model": "es_f0",
+  "variant": "rt2",
+  "part": "a35t",
+  "name": "es_f0_rt2_a35t",
+  "csim": true
+ },
+ {
+  "model": "es_f0",
+  "variant": "rt2",
+  "part": "s15",
+  "name": "es_f0_rt2_s15",
+  "csim": false
+ },
+ {
+  "model": "es_f0",
+  "variant": "rt",
+  "part": "a35t",
+  "name": "es_f0_rt_a35t",
+  "csim": true
+ },
+ {
+  "model": "es_f0",
+  "variant": "rt",
+  "part": "s15",
+  "name": "es_f0_rt_s15",
+  "csim": false
+ },
+ {
+  "model": "es_f0",
+  "variant": "fast",
+  "part": "a35t",
+  "name": "es_f0_fast_a35t",
+  "csim": false
+ },
+ {
+  "model": "es_f0",
+  "variant": "fast",
+  "part": "s15",
+  "name": "es_f0_fast_s15",
+  "csim": false
+ },
+ {
+  "model": "eenv_f0",
+  "variant": "rt2",
+  "part": "a35t",
+  "name": "eenv_f0_rt2_a35t",
+  "csim": true
+ },
+ {
+  "model": "eenv_f0",
+  "variant": "rt2",
+  "part": "s15",
+  "name": "eenv_f0_rt2_s15",
+  "csim": false
+ },
+ {
+  "model": "eenv_f0",
+  "variant": "rt",
+  "part": "a35t",
+  "name": "eenv_f0_rt_a35t",
+  "csim": true
+ },
+ {
+  "model": "eenv_f0",
+  "variant": "rt",
+  "part": "s15",
+  "name": "eenv_f0_rt_s15",
+  "csim": false
+ },
+ {
+  "model": "eenv_f0",
+  "variant": "fast",
+  "part": "a35t",
+  "name": "eenv_f0_fast_a35t",
+  "csim": false
+ },
+ {
+  "model": "eenv_f0",
+  "variant": "fast",
+  "part": "s15",
+  "name": "eenv_f0_fast_s15",
+  "csim": false
+ }
+]

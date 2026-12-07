@@ -1,0 +1,1026 @@
+
+
+================================================================
+== Synthesis Summary Report of 'cnn_top'
+================================================================
++ General Information: 
+    * Date:           Sun Dec  6 17:12:45 2026
+    * Version:        2025.1 (Build 6135595 on May 21 2025)
+    * Project:        es_f0_fast_s15
+    * Solution:       hls (Vivado IP Flow Target)
+    * Product family: spartan7
+    * Target device:  xc7s15-csga225-1
+    
+
++ Performance & Resource Estimates: 
+    
+    PS: '+' for module; 'o' for loop; '*' for dataflow
+    +--------------------------+------+------+---------+-----------+----------+---------+------+----------+-----------+------------+-------------+-------------+-----+
+    |          Modules         | Issue|      |       Latency       | Iteration|         | Trip |          |           |            |             |             |     |
+    |          & Loops         | Type | Slack| (cycles)|    (ns)   |  Latency | Interval| Count| Pipelined|   BRAM    |     DSP    |      FF     |     LUT     | URAM|
+    +--------------------------+------+------+---------+-----------+----------+---------+------+----------+-----------+------------+-------------+-------------+-----+
+    |+ cnn_top                 |     -|  0.04|      147|  1.470e+03|         -|      148|     -|        no|  24 (120%)|  136 (680%)|  10057 (62%)|  8752 (109%)|    -|
+    | + cnn_top_Pipeline_L0_o  |     -|  0.04|       22|    220.000|         -|       17|     -|    rewind|          -|     3 (15%)|     571 (3%)|     376 (4%)|    -|
+    |  o L0_o                  |     -|  7.30|       20|    200.000|         6|        1|    16|       yes|          -|           -|            -|            -|    -|
+    | + cnn_top_Pipeline_L1_o  |     -|  0.21|       25|    250.000|         -|       17|     -|    rewind|          -|   31 (155%)|    1481 (9%)|   1545 (19%)|    -|
+    |  o L1_o                  |     -|  7.30|       23|    230.000|         9|        1|    16|       yes|          -|           -|            -|            -|    -|
+    | + cnn_top_Pipeline_L2_o  |     -|  0.20|       26|    260.000|         -|       17|     -|    rewind|          -|   31 (155%)|    1592 (9%)|   1531 (19%)|    -|
+    |  o L2_o                  |     -|  7.30|       24|    240.000|        10|        1|    16|       yes|          -|           -|            -|            -|    -|
+    | + cnn_top_Pipeline_L3_o  |     -|  0.20|       25|    250.000|         -|       17|     -|    rewind|          -|   31 (155%)|    1469 (9%)|   1542 (19%)|    -|
+    |  o L3_o                  |     -|  7.30|       23|    230.000|         9|        1|    16|       yes|          -|           -|            -|            -|    -|
+    | + cnn_top_Pipeline_L4_o  |     -|  0.20|       25|    250.000|         -|       17|     -|    rewind|          -|   31 (155%)|    1469 (9%)|   1505 (18%)|    -|
+    |  o L4_o                  |     -|  7.30|       23|    230.000|         9|        1|    16|       yes|          -|           -|            -|            -|    -|
+    | + cnn_top_Pipeline_LO_k  |     -|  0.86|       10|    100.000|         -|        4|     -|    rewind|          -|     9 (45%)|     616 (3%)|     607 (7%)|    -|
+    |  o LO_k                  |     -|  7.30|        8|     80.000|         7|        1|     3|       yes|          -|           -|            -|            -|    -|
+    +--------------------------+------+------+---------+-----------+----------+---------+------+----------+-----------+------------+-------------+-------------+-----+
+
+
+================================================================
+== HW Interfaces
+================================================================
+* Other Ports
++----------+---------+-----------+----------+
+| Port     | Mode    | Direction | Bitwidth |
++----------+---------+-----------+----------+
+| code_in  | ap_none | in        | 13       |
+| dec      | ap_vld  | out       | 2        |
+| dec2     | ap_vld  | out       | 1        |
+| first_in | ap_none | in        | 1        |
+| s0       | ap_vld  | out       | 32       |
+| s1       | ap_vld  | out       | 32       |
+| s2       | ap_vld  | out       | 32       |
+| speed_in | ap_none | in        | 1        |
++----------+---------+-----------+----------+
+
+* TOP LEVEL CONTROL
++-----------+------------+-----------------------------------+
+| Interface | Type       | Ports                             |
++-----------+------------+-----------------------------------+
+| ap_clk    | clock      | ap_clk                            |
+| ap_rst    | reset      | ap_rst                            |
+| ap_ctrl   | ap_ctrl_hs | ap_done ap_idle ap_ready ap_start |
++-----------+------------+-----------------------------------+
+
+
+================================================================
+== SW I/O Information
+================================================================
+* Top Function Arguments
++----------+-----------+-------------+
+| Argument | Direction | Datatype    |
++----------+-----------+-------------+
+| code_in  | in        | ap_int<13>  |
+| first_in | in        | ap_uint<1>  |
+| speed_in | in        | ap_uint<1>  |
+| s0       | out       | ap_int<32>* |
+| s1       | out       | ap_int<32>* |
+| s2       | out       | ap_int<32>* |
+| dec      | out       | ap_uint<2>* |
+| dec2     | out       | ap_uint<1>* |
++----------+-----------+-------------+
+
+* SW-to-HW Mapping
++----------+--------------+---------+
+| Argument | HW Interface | HW Type |
++----------+--------------+---------+
+| code_in  | code_in      | port    |
+| first_in | first_in     | port    |
+| speed_in | speed_in     | port    |
+| s0       | s0           | port    |
+| s0       | s0_ap_vld    | port    |
+| s1       | s1           | port    |
+| s1       | s1_ap_vld    | port    |
+| s2       | s2           | port    |
+| s2       | s2_ap_vld    | port    |
+| dec      | dec          | port    |
+| dec      | dec_ap_vld   | port    |
+| dec2     | dec2         | port    |
+| dec2     | dec2_ap_vld  | port    |
++----------+--------------+---------+
+
+
+================================================================
+== Bind Op Report
+================================================================
++---------------------------------------+-----+--------+------------------+-----------+--------------------------+---------+
+| Name                                  | DSP | Pragma | Variable         | Op        | Impl                     | Latency |
++---------------------------------------+-----+--------+------------------+-----------+--------------------------+---------+
+| + cnn_top                             | 136 |        |                  |           |                          |         |
+|   sparsemux_9_2_128_1_1_U747          |     |        | tmp              | sparsemux | compactencoding_dontcare | 0       |
+|   sparsemux_9_2_128_1_1_U748          |     |        | tmp_1            | sparsemux | compactencoding_dontcare | 0       |
+|   icmp_ln90_fu_2411_p2                |     |        | icmp_ln90        | seteq     | auto                     | 0       |
+|   add_ln90_fu_2417_p2                 |     |        | add_ln90         | add       | fabric                   | 0       |
+|   select_ln90_fu_2423_p3              |     |        | select_ln90      | select    | auto_sel                 | 0       |
+|   icmp_ln120_fu_2447_p2               |     |        | icmp_ln120       | seteq     | auto                     | 0       |
+|   add_ln120_fu_2453_p2                |     |        | add_ln120        | add       | fabric                   | 0       |
+|   select_ln120_fu_2459_p3             |     |        | select_ln120     | select    | auto_sel                 | 0       |
+|   icmp_ln150_fu_2864_p2               |     |        | icmp_ln150       | seteq     | auto                     | 0       |
+|   add_ln150_fu_2870_p2                |     |        | add_ln150        | add       | fabric                   | 0       |
+|   select_ln150_fu_2876_p3             |     |        | select_ln150     | select    | auto_sel                 | 0       |
+|   icmp_ln180_fu_3281_p2               |     |        | icmp_ln180       | seteq     | auto                     | 0       |
+|   add_ln180_fu_3287_p2                |     |        | add_ln180        | add       | fabric                   | 0       |
+|   select_ln180_fu_3293_p3             |     |        | select_ln180     | select    | auto_sel                 | 0       |
+|   icmp_ln226_fu_3776_p2               |     |        | icmp_ln226       | setlt     | auto                     | 0       |
+|   xor_ln226_fu_3782_p2                |     |        | xor_ln226        | xor       | auto                     | 0       |
+|   sf_fu_3788_p3                       |     |        | sf               | select    | auto_sel                 | 0       |
+|   ref_tmp416_0_290_fu_3886_p3         |     |        | ref_tmp416_0_290 | select    | auto_sel                 | 0       |
+|   empty_fu_3893_p3                    |     |        | empty            | select    | auto_sel                 | 0       |
+|   empty_36_fu_3900_p3                 |     |        | empty_36         | select    | auto_sel                 | 0       |
+|   empty_37_fu_3987_p3                 |     |        | empty_37         | select    | auto_sel                 | 0       |
+|   ref_tmp490_0_fu_3993_p3             |     |        | ref_tmp490_0     | select    | auto_sel                 | 0       |
+|   d_fu_4000_p2                        |     |        | d                | setgt     | auto                     | 0       |
+|   select_ln224_fu_4020_p3             |     |        | select_ln224     | select    | auto_sel                 | 0       |
+|   icmp_ln224_1_fu_4026_p2             |     |        | icmp_ln224_1     | setgt     | auto                     | 0       |
+|   dec                                 |     |        | d_2              | select    | auto_sel                 | 0       |
+|   dec2                                |     |        | icmp_ln229       | setgt     | auto                     | 0       |
+|  + cnn_top_Pipeline_L0_o              | 3   |        |                  |           |                          |         |
+|    icmp_ln63_fu_407_p2                |     |        | icmp_ln63        | seteq     | auto                     | 0       |
+|    add_ln63_fu_413_p2                 |     |        | add_ln63         | add       | fabric                   | 0       |
+|    mac_muladd_17s_8s_21s_25_4_1_U2    | 1   |        | mul_ln74         | mul       | dsp_slice                | 3       |
+|    mul_17s_8s_25_1_1_U1               | 1   |        | mul_ln74_1       | mul       | auto                     | 0       |
+|    mac_muladd_17s_8s_25s_25_4_1_U3    | 1   |        | mul_ln74_2       | mul       | dsp_slice                | 3       |
+|    mac_muladd_17s_8s_21s_25_4_1_U2    | 1   |        | add_ln74         | add       | dsp_slice                | 3       |
+|    mac_muladd_17s_8s_25s_25_4_1_U3    | 1   |        | add_ln74_1       | add       | dsp_slice                | 3       |
+|    add_ln7_fu_490_p2                  |     |        | add_ln7          | add       | fabric                   | 0       |
+|    shl_ln7_fu_514_p2                  |     |        | shl_ln7          | shl       | auto_pipe                | 0       |
+|    v_5_fu_537_p2                      |     |        | v_5              | ashr      | auto_pipe                | 0       |
+|    icmp_ln9_fu_560_p2                 |     |        | icmp_ln9         | setgt     | auto                     | 0       |
+|    xor_ln9_fu_570_p2                  |     |        | xor_ln9          | xor       | auto                     | 0       |
+|    select_ln9_fu_576_p3               |     |        | select_ln9       | select    | auto_sel                 | 0       |
+|    or_ln9_fu_584_p2                   |     |        | or_ln9           | or        | auto                     | 0       |
+|    y0_fu_590_p3                       |     |        | y0               | select    | auto_sel                 | 0       |
+|  + cnn_top_Pipeline_L1_o              | 31  |        |                  |           |                          |         |
+|    icmp_ln93_fu_1622_p2               |     |        | icmp_ln93        | seteq     | auto                     | 0       |
+|    add_ln93_fu_1628_p2                |     |        | add_ln93         | add       | fabric                   | 0       |
+|    mul_8s_8ns_16_1_1_U31              |     |        | mul_ln104        | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U48   | 1   |        | mul_ln104_1      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_18_4_1_U63   | 1   |        | mul_ln104_2      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_18_4_1_U63   | 1   |        | sext_ln104_3     | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U32              |     |        | mul_ln104_3      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U49   | 1   |        | mul_ln104_4      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U49   | 1   |        | sext_ln104_7     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U64   | 1   |        | mul_ln104_5      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U64   | 1   |        | sext_ln104_9     | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U33              |     |        | mul_ln104_6      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U50   | 1   |        | mul_ln104_7      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U50   | 1   |        | sext_ln104_13    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U65   | 1   |        | mul_ln104_8      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U65   | 1   |        | sext_ln104_15    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U34              |     |        | mul_ln104_9      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U51   | 1   |        | mul_ln104_10     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U51   | 1   |        | sext_ln104_19    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U66   | 1   |        | mul_ln104_11     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U66   | 1   |        | sext_ln104_21    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U35              |     |        | mul_ln104_12     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U52   | 1   |        | mul_ln104_13     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U67   | 1   |        | mul_ln104_14     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U67   | 1   |        | sext_ln104_25    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U36              |     |        | mul_ln104_15     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U53   | 1   |        | mul_ln104_16     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U68   | 1   |        | mul_ln104_17     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U68   | 1   |        | sext_ln104_29    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U37              |     |        | mul_ln104_18     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U54   | 1   |        | mul_ln104_19     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U54   | 1   |        | sext_ln104_33    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U69   | 1   |        | mul_ln104_20     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U69   | 1   |        | sext_ln104_35    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U38              |     |        | mul_ln104_21     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U55   | 1   |        | mul_ln104_22     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U55   | 1   |        | sext_ln104_39    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U70   | 1   |        | mul_ln104_23     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U70   | 1   |        | sext_ln104_41    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U39              |     |        | mul_ln104_24     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U56   | 1   |        | mul_ln104_25     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U56   | 1   |        | sext_ln104_45    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U71   | 1   |        | mul_ln104_26     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U71   | 1   |        | sext_ln104_47    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U57   | 1   |        | mul_ln104_27     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U57   | 1   |        | sext_ln104_49    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U40              |     |        | mul_ln104_28     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U72   | 1   |        | mul_ln104_29     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U72   | 1   |        | sext_ln104_52    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U41              |     |        | mul_ln104_30     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U58   | 1   |        | mul_ln104_31     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U58   | 1   |        | sext_ln104_56    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U73   | 1   |        | mul_ln104_32     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U73   | 1   |        | sext_ln104_58    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U42              |     |        | mul_ln104_33     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U59   | 1   |        | mul_ln104_34     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U59   | 1   |        | sext_ln104_62    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U74   | 1   |        | mul_ln104_35     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U74   | 1   |        | sext_ln104_64    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U43              |     |        | mul_ln104_36     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U60   | 1   |        | mul_ln104_37     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U60   | 1   |        | sext_ln104_68    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U75   | 1   |        | mul_ln104_38     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U75   | 1   |        | sext_ln104_70    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U44              |     |        | mul_ln104_39     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U61   | 1   |        | mul_ln104_40     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U61   | 1   |        | sext_ln104_74    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U76   | 1   |        | mul_ln104_41     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U76   | 1   |        | sext_ln104_76    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U62   | 1   |        | mul_ln104_42     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U62   | 1   |        | sext_ln104_78    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U45              |     |        | mul_ln104_43     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U77   | 1   |        | mul_ln104_44     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U77   | 1   |        | sext_ln104_82    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U46              |     |        | mul_ln104_45     | mul       | auto                     | 0       |
+|    mul_8s_8ns_16_1_1_U47              |     |        | mul_ln104_46     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U78   | 1   |        | mul_ln104_47     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U78   | 1   |        | sext_ln104_87    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U48   | 1   |        | add_ln104        | add       | dsp_slice                | 3       |
+|    add_ln104_1_fu_2007_p2             |     |        | add_ln104_1      | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U49   | 1   |        | add_ln104_2      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_18_4_1_U63   | 1   |        | add_ln104_3      | add       | dsp_slice                | 3       |
+|    add_ln104_4_fu_2036_p2             |     |        | add_ln104_4      | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U50   | 1   |        | add_ln104_5      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U64   | 1   |        | add_ln104_6      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U51   | 1   |        | add_ln104_7      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U65   | 1   |        | add_ln104_8      | add       | dsp_slice                | 3       |
+|    add_ln104_9_fu_2051_p2             |     |        | add_ln104_9      | add       | fabric                   | 0       |
+|    add_ln104_10_fu_2061_p2            |     |        | add_ln104_10     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U52   | 1   |        | add_ln104_11     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U66   | 1   |        | add_ln104_12     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U53   | 1   |        | add_ln104_13     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U67   | 1   |        | add_ln104_14     | add       | dsp_slice                | 3       |
+|    add_ln104_15_fu_2073_p2            |     |        | add_ln104_15     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U54   | 1   |        | add_ln104_16     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U68   | 1   |        | add_ln104_17     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U55   | 1   |        | add_ln104_18     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U69   | 1   |        | add_ln104_19     | add       | dsp_slice                | 3       |
+|    add_ln104_20_fu_2086_p2            |     |        | add_ln104_20     | add       | fabric                   | 0       |
+|    add_ln104_21_fu_2095_p2            |     |        | add_ln104_21     | add       | fabric                   | 0       |
+|    add_ln104_22_fu_2170_p2            |     |        | add_ln104_22     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U56   | 1   |        | add_ln104_23     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U70   | 1   |        | add_ln104_24     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U57   | 1   |        | add_ln104_25     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U71   | 1   |        | add_ln104_26     | add       | dsp_slice                | 3       |
+|    add_ln104_27_fu_2104_p2            |     |        | add_ln104_27     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U58   | 1   |        | add_ln104_28     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U72   | 1   |        | add_ln104_29     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U59   | 1   |        | add_ln104_30     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U73   | 1   |        | add_ln104_31     | add       | dsp_slice                | 3       |
+|    add_ln104_32_fu_2119_p2            |     |        | add_ln104_32     | add       | fabric                   | 0       |
+|    add_ln104_33_fu_2129_p2            |     |        | add_ln104_33     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U60   | 1   |        | add_ln104_34     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U74   | 1   |        | add_ln104_35     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U61   | 1   |        | add_ln104_36     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U75   | 1   |        | add_ln104_37     | add       | dsp_slice                | 3       |
+|    add_ln104_38_fu_2138_p2            |     |        | add_ln104_38     | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U62   | 1   |        | add_ln104_39     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U76   | 1   |        | add_ln104_40     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U77   | 1   |        | add_ln104_41     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U78   | 1   |        | add_ln104_42     | add       | dsp_slice                | 3       |
+|    add_ln104_45_fu_2185_p2            |     |        | add_ln104_45     | add       | fabric                   | 0       |
+|    add_ln104_46_fu_2195_p2            |     |        | add_ln104_46     | add       | fabric                   | 0       |
+|    add_ln7_2_fu_2201_p2               |     |        | add_ln7_2        | add       | fabric                   | 0       |
+|    shl_ln7_fu_2221_p2                 |     |        | shl_ln7          | shl       | auto_pipe                | 0       |
+|    v_4_fu_2240_p2                     |     |        | v_4              | ashr      | auto_pipe                | 0       |
+|    icmp_ln9_fu_2263_p2                |     |        | icmp_ln9         | setgt     | auto                     | 0       |
+|    xor_ln9_fu_2273_p2                 |     |        | xor_ln9          | xor       | auto                     | 0       |
+|    select_ln9_fu_2279_p3              |     |        | select_ln9       | select    | auto_sel                 | 0       |
+|    or_ln9_fu_2287_p2                  |     |        | or_ln9           | or        | auto                     | 0       |
+|    y1_fu_2293_p3                      |     |        | y1               | select    | auto_sel                 | 0       |
+|  + cnn_top_Pipeline_L2_o              | 31  |        |                  |           |                          |         |
+|    icmp_ln123_fu_1624_p2              |     |        | icmp_ln123       | seteq     | auto                     | 0       |
+|    add_ln123_fu_1630_p2               |     |        | add_ln123        | add       | fabric                   | 0       |
+|    mul_8s_8ns_16_1_1_U202             |     |        | mul_ln134        | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U219  | 1   |        | mul_ln134_1      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U219  | 1   |        | sext_ln134_3     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U236  | 1   |        | mul_ln134_2      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U236  | 1   |        | sext_ln134_5     | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U203             |     |        | mul_ln134_3      | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U220  | 1   |        | mul_ln134_4      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U220  | 1   |        | sext_ln134_8     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U237  | 1   |        | mul_ln134_5      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U237  | 1   |        | sext_ln134_10    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U204             |     |        | mul_ln134_6      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U221  | 1   |        | mul_ln134_7      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U221  | 1   |        | sext_ln134_14    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U238  | 1   |        | mul_ln134_8      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U238  | 1   |        | sext_ln134_16    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U205             |     |        | mul_ln134_9      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U222  | 1   |        | mul_ln134_10     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U222  | 1   |        | sext_ln134_20    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U239  | 1   |        | mul_ln134_11     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U239  | 1   |        | sext_ln134_22    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U206             |     |        | mul_ln134_12     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U223  | 1   |        | mul_ln134_13     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U223  | 1   |        | sext_ln134_26    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U240  | 1   |        | mul_ln134_14     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U240  | 1   |        | sext_ln134_28    | sext      | dsp_slice                | 3       |
+|    mul_7s_8ns_15_1_1_U207             |     |        | mul_ln134_15     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U224  | 1   |        | mul_ln134_16     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U224  | 1   |        | sext_ln134_32    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U241  | 1   |        | mul_ln134_17     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U241  | 1   |        | sext_ln134_34    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U208             |     |        | mul_ln134_18     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U225  | 1   |        | mul_ln134_19     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U225  | 1   |        | sext_ln134_38    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U242  | 1   |        | mul_ln134_20     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U242  | 1   |        | sext_ln134_40    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U226  | 1   |        | mul_ln134_21     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U226  | 1   |        | sext_ln134_42    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U209             |     |        | mul_ln134_22     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U243  | 1   |        | mul_ln134_23     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U243  | 1   |        | sext_ln134_46    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U210             |     |        | mul_ln134_24     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U227  | 1   |        | mul_ln134_25     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U227  | 1   |        | sext_ln134_50    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U244  | 1   |        | mul_ln134_26     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U244  | 1   |        | sext_ln134_52    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U211             |     |        | mul_ln134_27     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U228  | 1   |        | mul_ln134_28     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U228  | 1   |        | sext_ln134_56    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U245  | 1   |        | mul_ln134_29     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U245  | 1   |        | sext_ln134_58    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U212             |     |        | mul_ln134_30     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U229  | 1   |        | mul_ln134_31     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U229  | 1   |        | sext_ln134_62    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_18_4_1_U246  | 1   |        | mul_ln134_32     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_18_4_1_U246  | 1   |        | sext_ln134_64    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U213             |     |        | mul_ln134_33     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U230  | 1   |        | mul_ln134_34     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U230  | 1   |        | sext_ln134_68    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U247  | 1   |        | mul_ln134_35     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U247  | 1   |        | sext_ln134_70    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U231  | 1   |        | mul_ln134_36     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U231  | 1   |        | sext_ln134_72    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U214             |     |        | mul_ln134_37     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U248  | 1   |        | mul_ln134_38     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U248  | 1   |        | sext_ln134_75    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U215             |     |        | mul_ln134_39     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U232  | 1   |        | mul_ln134_40     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U232  | 1   |        | sext_ln134_79    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U249  | 1   |        | mul_ln134_41     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U249  | 1   |        | sext_ln134_81    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U216             |     |        | mul_ln134_42     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U233  | 1   |        | mul_ln134_43     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U233  | 1   |        | sext_ln134_85    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U217             |     |        | mul_ln134_44     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U234  | 1   |        | mul_ln134_45     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U234  | 1   |        | sext_ln134_89    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U218             |     |        | mul_ln134_46     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U235  | 1   |        | mul_ln134_47     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U235  | 1   |        | sext_ln134_93    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U219  | 1   |        | add_ln134        | add       | dsp_slice                | 3       |
+|    add_ln134_1_fu_2023_p2             |     |        | add_ln134_1      | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U220  | 1   |        | add_ln134_2      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U236  | 1   |        | add_ln134_3      | add       | dsp_slice                | 3       |
+|    add_ln134_4_fu_2070_p2             |     |        | add_ln134_4      | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U221  | 1   |        | add_ln134_5      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U237  | 1   |        | add_ln134_6      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U222  | 1   |        | add_ln134_7      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U238  | 1   |        | add_ln134_8      | add       | dsp_slice                | 3       |
+|    add_ln134_9_fu_2086_p2             |     |        | add_ln134_9      | add       | fabric                   | 0       |
+|    add_ln134_10_fu_2096_p2            |     |        | add_ln134_10     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U223  | 1   |        | add_ln134_11     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U239  | 1   |        | add_ln134_12     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U224  | 1   |        | add_ln134_13     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U240  | 1   |        | add_ln134_14     | add       | dsp_slice                | 3       |
+|    add_ln134_15_fu_2105_p2            |     |        | add_ln134_15     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U225  | 1   |        | add_ln134_16     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U241  | 1   |        | add_ln134_17     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U226  | 1   |        | add_ln134_18     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U242  | 1   |        | add_ln134_19     | add       | dsp_slice                | 3       |
+|    add_ln134_20_fu_2117_p2            |     |        | add_ln134_20     | add       | fabric                   | 0       |
+|    add_ln134_21_fu_2126_p2            |     |        | add_ln134_21     | add       | fabric                   | 0       |
+|    add_ln134_22_fu_2170_p2            |     |        | add_ln134_22     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U227  | 1   |        | add_ln134_23     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U243  | 1   |        | add_ln134_24     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U228  | 1   |        | add_ln134_25     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U244  | 1   |        | add_ln134_26     | add       | dsp_slice                | 3       |
+|    add_ln134_27_fu_2135_p2            |     |        | add_ln134_27     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U229  | 1   |        | add_ln134_28     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U245  | 1   |        | add_ln134_29     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U230  | 1   |        | add_ln134_30     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_18_4_1_U246  | 1   |        | add_ln134_31     | add       | dsp_slice                | 3       |
+|    add_ln134_32_fu_2146_p2            |     |        | add_ln134_32     | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U231  | 1   |        | add_ln134_34     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U247  | 1   |        | add_ln134_35     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U232  | 1   |        | add_ln134_36     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U248  | 1   |        | add_ln134_37     | add       | dsp_slice                | 3       |
+|    add_ln134_38_fu_2158_p2            |     |        | add_ln134_38     | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U233  | 1   |        | add_ln134_39     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U249  | 1   |        | add_ln134_40     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U234  | 1   |        | add_ln134_41     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U235  | 1   |        | add_ln134_42     | add       | dsp_slice                | 3       |
+|    add_ln134_43_fu_2058_p2            |     |        | add_ln134_43     | add       | fabric                   | 0       |
+|    add_ln7_fu_2218_p2                 |     |        | add_ln7          | add       | fabric                   | 0       |
+|    shl_ln7_fu_2238_p2                 |     |        | shl_ln7          | shl       | auto_pipe                | 0       |
+|    v_3_fu_2257_p2                     |     |        | v_3              | ashr      | auto_pipe                | 0       |
+|    icmp_ln9_fu_2280_p2                |     |        | icmp_ln9         | setgt     | auto                     | 0       |
+|    xor_ln9_fu_2290_p2                 |     |        | xor_ln9          | xor       | auto                     | 0       |
+|    select_ln9_fu_2296_p3              |     |        | select_ln9       | select    | auto_sel                 | 0       |
+|    or_ln9_fu_2304_p2                  |     |        | or_ln9           | or        | auto                     | 0       |
+|    y2_fu_2310_p3                      |     |        | y2               | select    | auto_sel                 | 0       |
+|  + cnn_top_Pipeline_L3_o              | 31  |        |                  |           |                          |         |
+|    icmp_ln153_fu_1624_p2              |     |        | icmp_ln153       | seteq     | auto                     | 0       |
+|    add_ln153_fu_1630_p2               |     |        | add_ln153        | add       | fabric                   | 0       |
+|    mul_8s_8ns_16_1_1_U366             |     |        | mul_ln164        | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U383  | 1   |        | mul_ln164_1      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U383  | 1   |        | sext_ln164_3     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U398  | 1   |        | mul_ln164_2      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U398  | 1   |        | sext_ln164_5     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U384  | 1   |        | mul_ln164_3      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U384  | 1   |        | sext_ln164_7     | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U367             |     |        | mul_ln164_4      | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U399  | 1   |        | mul_ln164_5      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U399  | 1   |        | sext_ln164_10    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U368             |     |        | mul_ln164_6      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U385  | 1   |        | mul_ln164_7      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U385  | 1   |        | sext_ln164_14    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U400  | 1   |        | mul_ln164_8      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U400  | 1   |        | sext_ln164_16    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U369             |     |        | mul_ln164_9      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U386  | 1   |        | mul_ln164_10     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U386  | 1   |        | sext_ln164_20    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U401  | 1   |        | mul_ln164_11     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U401  | 1   |        | sext_ln164_22    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U370             |     |        | mul_ln164_12     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U387  | 1   |        | mul_ln164_13     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U387  | 1   |        | sext_ln164_26    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U402  | 1   |        | mul_ln164_14     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U402  | 1   |        | sext_ln164_28    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U371             |     |        | mul_ln164_15     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U388  | 1   |        | mul_ln164_16     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U388  | 1   |        | sext_ln164_32    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U403  | 1   |        | mul_ln164_17     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U403  | 1   |        | sext_ln164_34    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U372             |     |        | mul_ln164_18     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U389  | 1   |        | mul_ln164_19     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U389  | 1   |        | sext_ln164_38    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U404  | 1   |        | mul_ln164_20     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U404  | 1   |        | sext_ln164_40    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_6s_15s_16_4_1_U390  | 1   |        | mul_ln164_21     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_6s_15s_16_4_1_U390  | 1   |        | sext_ln164_42    | sext      | dsp_slice                | 3       |
+|    mul_7s_8ns_15_1_1_U373             |     |        | mul_ln164_22     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U405  | 1   |        | mul_ln164_23     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U405  | 1   |        | sext_ln164_46    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U374             |     |        | mul_ln164_24     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U391  | 1   |        | mul_ln164_25     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U406  | 1   |        | mul_ln164_26     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U406  | 1   |        | sext_ln164_50    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U375             |     |        | mul_ln164_27     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U392  | 1   |        | mul_ln164_28     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U407  | 1   |        | mul_ln164_29     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U407  | 1   |        | sext_ln164_54    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U376             |     |        | mul_ln164_30     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U393  | 1   |        | mul_ln164_31     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U393  | 1   |        | sext_ln164_58    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U408  | 1   |        | mul_ln164_32     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U408  | 1   |        | sext_ln164_60    | sext      | dsp_slice                | 3       |
+|    mul_7s_8ns_15_1_1_U377             |     |        | mul_ln164_33     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U394  | 1   |        | mul_ln164_34     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U394  | 1   |        | sext_ln164_64    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U409  | 1   |        | mul_ln164_35     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U409  | 1   |        | sext_ln164_66    | sext      | dsp_slice                | 3       |
+|    mul_7s_8ns_15_1_1_U378             |     |        | mul_ln164_36     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U395  | 1   |        | mul_ln164_37     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U395  | 1   |        | sext_ln164_70    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U410  | 1   |        | mul_ln164_38     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U410  | 1   |        | sext_ln164_72    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U379             |     |        | mul_ln164_39     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U396  | 1   |        | mul_ln164_40     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U396  | 1   |        | sext_ln164_76    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U411  | 1   |        | mul_ln164_41     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U411  | 1   |        | sext_ln164_78    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U380             |     |        | mul_ln164_42     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U397  | 1   |        | mul_ln164_43     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U397  | 1   |        | sext_ln164_82    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U381             |     |        | mul_ln164_44     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U412  | 1   |        | mul_ln164_45     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U412  | 1   |        | sext_ln164_85    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U382             |     |        | mul_ln164_46     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U413  | 1   |        | mul_ln164_47     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U413  | 1   |        | sext_ln164_89    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U383  | 1   |        | add_ln164        | add       | dsp_slice                | 3       |
+|    add_ln164_1_fu_2013_p2             |     |        | add_ln164_1      | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U384  | 1   |        | add_ln164_2      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U398  | 1   |        | add_ln164_3      | add       | dsp_slice                | 3       |
+|    add_ln164_4_fu_2048_p2             |     |        | add_ln164_4      | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U385  | 1   |        | add_ln164_5      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U399  | 1   |        | add_ln164_6      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U386  | 1   |        | add_ln164_7      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U400  | 1   |        | add_ln164_8      | add       | dsp_slice                | 3       |
+|    add_ln164_9_fu_2064_p2             |     |        | add_ln164_9      | add       | fabric                   | 0       |
+|    add_ln164_10_fu_2074_p2            |     |        | add_ln164_10     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U387  | 1   |        | add_ln164_11     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U401  | 1   |        | add_ln164_12     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U388  | 1   |        | add_ln164_13     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U402  | 1   |        | add_ln164_14     | add       | dsp_slice                | 3       |
+|    add_ln164_15_fu_2083_p2            |     |        | add_ln164_15     | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U389  | 1   |        | add_ln164_16     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U403  | 1   |        | add_ln164_17     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_6s_15s_16_4_1_U390  | 1   |        | add_ln164_18     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U404  | 1   |        | add_ln164_19     | add       | dsp_slice                | 3       |
+|    add_ln164_20_fu_2098_p2            |     |        | add_ln164_20     | add       | fabric                   | 0       |
+|    add_ln164_21_fu_2108_p2            |     |        | add_ln164_21     | add       | fabric                   | 0       |
+|    add_ln164_22_fu_2187_p2            |     |        | add_ln164_22     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U391  | 1   |        | add_ln164_23     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U405  | 1   |        | add_ln164_24     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_16_4_1_U392  | 1   |        | add_ln164_25     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U406  | 1   |        | add_ln164_26     | add       | dsp_slice                | 3       |
+|    add_ln164_27_fu_2120_p2            |     |        | add_ln164_27     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U393  | 1   |        | add_ln164_28     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U407  | 1   |        | add_ln164_29     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U394  | 1   |        | add_ln164_30     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U408  | 1   |        | add_ln164_31     | add       | dsp_slice                | 3       |
+|    add_ln164_32_fu_2133_p2            |     |        | add_ln164_32     | add       | fabric                   | 0       |
+|    add_ln164_33_fu_2142_p2            |     |        | add_ln164_33     | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U395  | 1   |        | add_ln164_34     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U409  | 1   |        | add_ln164_35     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U396  | 1   |        | add_ln164_36     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U410  | 1   |        | add_ln164_37     | add       | dsp_slice                | 3       |
+|    add_ln164_38_fu_2154_p2            |     |        | add_ln164_38     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U397  | 1   |        | add_ln164_39     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U411  | 1   |        | add_ln164_40     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U412  | 1   |        | add_ln164_41     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U413  | 1   |        | add_ln164_42     | add       | dsp_slice                | 3       |
+|    add_ln164_45_fu_2202_p2            |     |        | add_ln164_45     | add       | fabric                   | 0       |
+|    add_ln164_46_fu_2212_p2            |     |        | add_ln164_46     | add       | fabric                   | 0       |
+|    add_ln7_fu_2218_p2                 |     |        | add_ln7          | add       | fabric                   | 0       |
+|    shl_ln7_fu_2238_p2                 |     |        | shl_ln7          | shl       | auto_pipe                | 0       |
+|    v_2_fu_2257_p2                     |     |        | v_2              | ashr      | auto_pipe                | 0       |
+|    icmp_ln9_fu_2280_p2                |     |        | icmp_ln9         | setgt     | auto                     | 0       |
+|    xor_ln9_fu_2290_p2                 |     |        | xor_ln9          | xor       | auto                     | 0       |
+|    select_ln9_fu_2296_p3              |     |        | select_ln9       | select    | auto_sel                 | 0       |
+|    or_ln9_fu_2304_p2                  |     |        | or_ln9           | or        | auto                     | 0       |
+|    y3_fu_2310_p3                      |     |        | y3               | select    | auto_sel                 | 0       |
+|  + cnn_top_Pipeline_L4_o              | 31  |        |                  |           |                          |         |
+|    icmp_ln183_fu_1624_p2              |     |        | icmp_ln183       | seteq     | auto                     | 0       |
+|    add_ln183_fu_1630_p2               |     |        | add_ln183        | add       | fabric                   | 0       |
+|    mul_8s_8ns_16_1_1_U537             |     |        | mul_ln194        | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U554  | 1   |        | mul_ln194_1      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U554  | 1   |        | sext_ln194_3     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U555  | 1   |        | mul_ln194_2      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U555  | 1   |        | sext_ln194_5     | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U529             |     |        | mul_ln194_3      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U546  | 1   |        | mul_ln194_4      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U546  | 1   |        | sext_ln194_9     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U571  | 1   |        | mul_ln194_5      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U571  | 1   |        | sext_ln194_11    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U538             |     |        | mul_ln194_6      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U556  | 1   |        | mul_ln194_7      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U556  | 1   |        | sext_ln194_15    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U572  | 1   |        | mul_ln194_8      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U572  | 1   |        | sext_ln194_17    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U539             |     |        | mul_ln194_9      | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U557  | 1   |        | mul_ln194_10     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U557  | 1   |        | sext_ln194_21    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U558  | 1   |        | mul_ln194_11     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U558  | 1   |        | sext_ln194_23    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U547  | 1   |        | mul_ln194_12     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U547  | 1   |        | sext_ln194_25    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U530             |     |        | mul_ln194_13     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U559  | 1   |        | mul_ln194_14     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U559  | 1   |        | sext_ln194_29    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U531             |     |        | mul_ln194_15     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U548  | 1   |        | mul_ln194_16     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U548  | 1   |        | sext_ln194_33    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U573  | 1   |        | mul_ln194_17     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U573  | 1   |        | sext_ln194_35    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U540             |     |        | mul_ln194_18     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U560  | 1   |        | mul_ln194_19     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U560  | 1   |        | sext_ln194_39    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U574  | 1   |        | mul_ln194_20     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U574  | 1   |        | sext_ln194_41    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U541             |     |        | mul_ln194_21     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U561  | 1   |        | mul_ln194_22     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U561  | 1   |        | sext_ln194_45    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U562  | 1   |        | mul_ln194_23     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U562  | 1   |        | sext_ln194_47    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U532             |     |        | mul_ln194_24     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U549  | 1   |        | mul_ln194_25     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U549  | 1   |        | sext_ln194_50    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U563  | 1   |        | mul_ln194_26     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U563  | 1   |        | sext_ln194_52    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U533             |     |        | mul_ln194_27     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U550  | 1   |        | mul_ln194_28     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U550  | 1   |        | sext_ln194_56    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U564  | 1   |        | mul_ln194_29     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U564  | 1   |        | sext_ln194_58    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U534             |     |        | mul_ln194_30     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U551  | 1   |        | mul_ln194_31     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U551  | 1   |        | sext_ln194_62    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U565  | 1   |        | mul_ln194_32     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U565  | 1   |        | sext_ln194_64    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U535             |     |        | mul_ln194_33     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U552  | 1   |        | mul_ln194_34     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U552  | 1   |        | sext_ln194_68    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U575  | 1   |        | mul_ln194_35     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U575  | 1   |        | sext_ln194_70    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U542             |     |        | mul_ln194_36     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U566  | 1   |        | mul_ln194_37     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U566  | 1   |        | sext_ln194_74    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U576  | 1   |        | mul_ln194_38     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U576  | 1   |        | sext_ln194_76    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U543             |     |        | mul_ln194_39     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U567  | 1   |        | mul_ln194_40     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U567  | 1   |        | sext_ln194_80    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U568  | 1   |        | mul_ln194_41     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U568  | 1   |        | sext_ln194_82    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U536             |     |        | mul_ln194_42     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U553  | 1   |        | mul_ln194_43     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U553  | 1   |        | sext_ln194_86    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U544             |     |        | mul_ln194_44     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U569  | 1   |        | mul_ln194_45     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U569  | 1   |        | sext_ln194_90    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U570  | 1   |        | mul_ln194_46     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U570  | 1   |        | sext_ln194_92    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U545             |     |        | mul_ln194_47     | mul       | auto                     | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U554  | 1   |        | add_ln194        | add       | dsp_slice                | 3       |
+|    add_ln194_1_fu_2027_p2             |     |        | add_ln194_1      | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U546  | 1   |        | add_ln194_2      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U555  | 1   |        | add_ln194_3      | add       | dsp_slice                | 3       |
+|    add_ln194_4_fu_2039_p2             |     |        | add_ln194_4      | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U556  | 1   |        | add_ln194_5      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U571  | 1   |        | add_ln194_6      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U557  | 1   |        | add_ln194_7      | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U572  | 1   |        | add_ln194_8      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U547  | 1   |        | add_ln194_11     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U558  | 1   |        | add_ln194_12     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U548  | 1   |        | add_ln194_13     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U559  | 1   |        | add_ln194_14     | add       | dsp_slice                | 3       |
+|    add_ln194_15_fu_2057_p2            |     |        | add_ln194_15     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U560  | 1   |        | add_ln194_16     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U573  | 1   |        | add_ln194_17     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U561  | 1   |        | add_ln194_18     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U574  | 1   |        | add_ln194_19     | add       | dsp_slice                | 3       |
+|    add_ln194_22_fu_2194_p2            |     |        | add_ln194_22     | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_16_4_1_U549  | 1   |        | add_ln194_23     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U562  | 1   |        | add_ln194_24     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U550  | 1   |        | add_ln194_25     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U563  | 1   |        | add_ln194_26     | add       | dsp_slice                | 3       |
+|    add_ln194_27_fu_2069_p2            |     |        | add_ln194_27     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U551  | 1   |        | add_ln194_28     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U564  | 1   |        | add_ln194_29     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U552  | 1   |        | add_ln194_30     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_17_4_1_U565  | 1   |        | add_ln194_31     | add       | dsp_slice                | 3       |
+|    add_ln194_32_fu_2081_p2            |     |        | add_ln194_32     | add       | fabric                   | 0       |
+|    add_ln194_33_fu_2090_p2            |     |        | add_ln194_33     | add       | fabric                   | 0       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U566  | 1   |        | add_ln194_34     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_17s_18_4_1_U575  | 1   |        | add_ln194_35     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U567  | 1   |        | add_ln194_36     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U576  | 1   |        | add_ln194_37     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U553  | 1   |        | add_ln194_39     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U568  | 1   |        | add_ln194_40     | add       | dsp_slice                | 3       |
+|    mac_muladd_8s_8ns_16s_17_4_1_U569  | 1   |        | add_ln194_41     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U570  | 1   |        | add_ln194_42     | add       | dsp_slice                | 3       |
+|    add_ln194_46_fu_2210_p2            |     |        | add_ln194_46     | add       | fabric                   | 0       |
+|    add_ln7_fu_2183_p2                 |     |        | add_ln7          | add       | fabric                   | 0       |
+|    shl_ln7_fu_2229_p2                 |     |        | shl_ln7          | shl       | auto_pipe                | 0       |
+|    v_1_fu_2248_p2                     |     |        | v_1              | ashr      | auto_pipe                | 0       |
+|    icmp_ln9_fu_2271_p2                |     |        | icmp_ln9         | setgt     | auto                     | 0       |
+|    xor_ln9_fu_2281_p2                 |     |        | xor_ln9          | xor       | auto                     | 0       |
+|    select_ln9_fu_2287_p3              |     |        | select_ln9       | select    | auto_sel                 | 0       |
+|    or_ln9_fu_2295_p2                  |     |        | or_ln9           | or        | auto                     | 0       |
+|    y4_fu_2301_p3                      |     |        | y4               | select    | auto_sel                 | 0       |
+|  + cnn_top_Pipeline_LO_k              | 9   |        |                  |           |                          |         |
+|    icmp_ln201_fu_523_p2               |     |        | icmp_ln201       | seteq     | auto                     | 0       |
+|    add_ln201_fu_529_p2                |     |        | add_ln201        | add       | fabric                   | 0       |
+|    sparsemux_7_2_9_1_1_U691           |     |        | acc              | sparsemux | onehotencoding_realdef   | 0       |
+|    mac_muladd_8ns_7s_9s_15_4_1_U699   | 1   |        | mul_ln212        | mul       | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U692             |     |        | mul_ln212_1      | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U700  | 1   |        | mul_ln212_2      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U700  | 1   |        | sext_ln212_4     | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U701  | 1   |        | mul_ln212_3      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U701  | 1   |        | sext_ln212_6     | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U693             |     |        | mul_ln212_4      | mul       | auto                     | 0       |
+|    mul_7s_8ns_15_1_1_U694             |     |        | mul_ln212_5      | mul       | auto                     | 0       |
+|    mac_muladd_8ns_6s_15s_15_4_1_U702  | 1   |        | mul_ln212_6      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_6s_15s_15_4_1_U702  | 1   |        | sext_ln212_11    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U695             |     |        | mul_ln212_7      | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U703  | 1   |        | mul_ln212_8      | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U703  | 1   |        | sext_ln212_15    | sext      | dsp_slice                | 3       |
+|    mul_7s_8ns_15_1_1_U696             |     |        | mul_ln212_9      | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U704  | 1   |        | mul_ln212_10     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U704  | 1   |        | sext_ln212_19    | sext      | dsp_slice                | 3       |
+|    mul_7s_8ns_15_1_1_U698             |     |        | mul_ln212_11     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U706  | 1   |        | mul_ln212_12     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U706  | 1   |        | sext_ln212_23    | sext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U707  | 1   |        | mul_ln212_13     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U707  | 1   |        | sext_ln212_25    | sext      | dsp_slice                | 3       |
+|    mul_8s_8ns_16_1_1_U697             |     |        | mul_ln212_14     | mul       | auto                     | 0       |
+|    mac_muladd_8ns_5ns_16s_17_4_1_U705 | 1   |        | mul_ln212_15     | mul       | dsp_slice                | 3       |
+|    mac_muladd_8ns_5ns_16s_17_4_1_U705 | 1   |        | zext_ln212_1     | zext      | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_9s_15_4_1_U699   | 1   |        | add_ln212        | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U700  | 1   |        | add_ln212_1      | add       | dsp_slice                | 3       |
+|    add_ln212_2_fu_701_p2              |     |        | add_ln212_2      | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U701  | 1   |        | add_ln212_3      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_6s_15s_15_4_1_U702  | 1   |        | add_ln212_4      | add       | dsp_slice                | 3       |
+|    add_ln212_5_fu_713_p2              |     |        | add_ln212_5      | add       | fabric                   | 0       |
+|    add_ln212_6_fu_722_p2              |     |        | add_ln212_6      | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_16s_17_4_1_U703  | 1   |        | add_ln212_7      | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U704  | 1   |        | add_ln212_8      | add       | dsp_slice                | 3       |
+|    add_ln212_9_fu_731_p2              |     |        | add_ln212_9      | add       | fabric                   | 0       |
+|    mac_muladd_8ns_7s_15s_16_4_1_U706  | 1   |        | add_ln212_10     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_5ns_16s_17_4_1_U705 | 1   |        | add_ln212_11     | add       | dsp_slice                | 3       |
+|    mac_muladd_8ns_7s_17s_17_4_1_U707  | 1   |        | add_ln212_12     | add       | dsp_slice                | 3       |
+|    acc_2_fu_763_p2                    |     |        | acc_2            | add       | fabric                   | 0       |
++---------------------------------------+-----+--------+------------------+-----------+--------------------------+---------+
+
+
+================================================================
+== Storage Report
+================================================================
++------------------------------------------------------------------------------+--------+------+------+------+--------+--------------------------------------------------------------------------+------+---------+------------------+
+| Name                                                                         | Usage  | Type | BRAM | URAM | Pragma | Variable                                                                 | Impl | Latency | Bitwidth, Depth, |
+|                                                                              |        |      |      |      |        |                                                                          |      |         | Banks            |
++------------------------------------------------------------------------------+--------+------+------+------+--------+--------------------------------------------------------------------------+------+---------+------------------+
+| + cnn_top                                                                    |        |      | 24   | 0    |        |                                                                          |      |         |                  |
+|   cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b1_2_U | ram_1p |      | 4    |      |        | cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b1_2 | auto | 1       | 128, 16, 1       |
+|   cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b2_2_U | ram_1p |      | 4    |      |        | cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b2_2 | auto | 1       | 128, 16, 1       |
+|   cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b1_3_U | ram_1p |      | 4    |      |        | cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b1_3 | auto | 1       | 128, 64, 1       |
+|   cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b2_3_U | ram_1p |      | 4    |      |        | cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b2_3 | auto | 1       | 128, 64, 1       |
+|   cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b1_4_U | ram_1p |      | 4    |      |        | cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b1_4 | auto | 1       | 128, 256, 1      |
+|   cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b2_4_U | ram_1p |      | 4    |      |        | cnn_top_ap_int_ap_uint_ap_uint_ap_int_ap_int_ap_int_ap_uint_ap_uint_b2_4 | auto | 1       | 128, 256, 1      |
+|  + cnn_top_Pipeline_L0_o                                                     |        |      | 0    | 0    |        |                                                                          |      |         |                  |
+|    B0_U                                                                      | rom_1p |      |      |      |        | B0                                                                       | auto | 1       | 21, 16, 1        |
+|    p_ZL2W0_0_U                                                               | rom_1p |      |      |      |        | p_ZL2W0_0                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W0_1_U                                                               | rom_1p |      |      |      |        | p_ZL2W0_1                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W0_2_U                                                               | rom_1p |      |      |      |        | p_ZL2W0_2                                                                | auto | 1       | 8, 16, 1         |
+|    SH0_U                                                                     | rom_1p |      |      |      |        | SH0                                                                      | auto | 1       | 3, 16, 1         |
+|  + cnn_top_Pipeline_L1_o                                                     |        |      | 0    | 0    |        |                                                                          |      |         |                  |
+|    B1_U                                                                      | rom_1p |      |      |      |        | B1                                                                       | auto | 1       | 12, 16, 1        |
+|    p_ZL2W1_0_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_0                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_1_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_1                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_2_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_2                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_3_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_3                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_4_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_4                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_5_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_5                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_6_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_6                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_7_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_7                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_8_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_8                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_9_U                                                               | rom_1p |      |      |      |        | p_ZL2W1_9                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_10_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_10                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_11_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_11                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_12_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_12                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_13_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_13                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_14_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_14                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_15_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_15                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_16_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_16                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_17_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_17                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_18_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_18                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_19_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_19                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_20_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_20                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_21_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_21                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_22_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_22                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_23_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_23                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_24_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_24                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_25_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_25                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_26_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_26                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_27_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_27                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_28_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_28                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_29_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_29                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_30_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_30                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_31_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_31                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_32_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_32                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_33_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_33                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_34_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_34                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_35_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_35                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_36_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_36                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_37_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_37                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_38_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_38                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_39_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_39                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_40_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_40                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_41_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_41                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_42_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_42                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_43_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_43                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_44_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_44                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W1_45_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_45                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_46_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_46                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W1_47_U                                                              | rom_1p |      |      |      |        | p_ZL2W1_47                                                               | auto | 1       | 7, 16, 1         |
+|    SH1_U                                                                     | rom_1p |      |      |      |        | SH1                                                                      | auto | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_L2_o                                                     |        |      | 0    | 0    |        |                                                                          |      |         |                  |
+|    B2_U                                                                      | rom_1p |      |      |      |        | B2                                                                       | auto | 1       | 11, 16, 1        |
+|    p_ZL2W2_0_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_0                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_1_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_1                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_2_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_2                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_3_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_3                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_4_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_4                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_5_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_5                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_6_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_6                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_7_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_7                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_8_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_8                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_9_U                                                               | rom_1p |      |      |      |        | p_ZL2W2_9                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_10_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_10                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_11_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_11                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_12_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_12                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_13_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_13                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_14_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_14                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_15_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_15                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_16_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_16                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_17_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_17                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_18_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_18                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_19_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_19                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_20_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_20                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_21_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_21                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_22_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_22                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_23_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_23                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_24_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_24                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_25_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_25                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_26_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_26                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_27_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_27                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_28_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_28                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_29_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_29                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_30_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_30                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_31_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_31                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_32_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_32                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_33_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_33                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_34_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_34                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_35_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_35                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_36_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_36                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_37_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_37                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_38_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_38                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_39_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_39                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_40_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_40                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_41_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_41                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_42_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_42                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_43_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_43                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W2_44_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_44                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_45_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_45                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_46_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_46                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W2_47_U                                                              | rom_1p |      |      |      |        | p_ZL2W2_47                                                               | auto | 1       | 8, 16, 1         |
+|    SH2_U                                                                     | rom_1p |      |      |      |        | SH2                                                                      | auto | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_L3_o                                                     |        |      | 0    | 0    |        |                                                                          |      |         |                  |
+|    B3_U                                                                      | rom_1p |      |      |      |        | B3                                                                       | auto | 1       | 11, 16, 1        |
+|    p_ZL2W3_0_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_0                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_1_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_1                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_2_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_2                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_3_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_3                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_4_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_4                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_5_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_5                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_6_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_6                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_7_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_7                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_8_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_8                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_9_U                                                               | rom_1p |      |      |      |        | p_ZL2W3_9                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_10_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_10                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_11_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_11                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_12_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_12                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_13_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_13                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_14_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_14                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_15_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_15                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_16_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_16                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_17_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_17                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_18_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_18                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_19_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_19                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_20_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_20                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_21_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_21                                                               | auto | 1       | 6, 16, 1         |
+|    p_ZL2W3_22_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_22                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_23_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_23                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_24_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_24                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_25_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_25                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_26_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_26                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_27_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_27                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_28_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_28                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_29_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_29                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_30_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_30                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_31_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_31                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_32_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_32                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_33_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_33                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_34_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_34                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_35_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_35                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_36_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_36                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_37_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_37                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_38_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_38                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_39_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_39                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_40_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_40                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_41_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_41                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_42_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_42                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_43_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_43                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_44_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_44                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_45_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_45                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W3_46_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_46                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W3_47_U                                                              | rom_1p |      |      |      |        | p_ZL2W3_47                                                               | auto | 1       | 8, 16, 1         |
+|    SH3_U                                                                     | rom_1p |      |      |      |        | SH3                                                                      | auto | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_L4_o                                                     |        |      | 0    | 0    |        |                                                                          |      |         |                  |
+|    B4_U                                                                      | rom_1p |      |      |      |        | B4                                                                       | auto | 1       | 11, 16, 1        |
+|    p_ZL2W4_0_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_0                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_1_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_1                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_2_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_2                                                                | auto | 1       | 7, 16, 1         |
+|    p_ZL2W4_3_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_3                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_4_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_4                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_5_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_5                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_6_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_6                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_7_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_7                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_8_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_8                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_9_U                                                               | rom_1p |      |      |      |        | p_ZL2W4_9                                                                | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_10_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_10                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_11_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_11                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_12_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_12                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W4_13_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_13                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_14_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_14                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_15_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_15                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_16_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_16                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W4_17_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_17                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_18_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_18                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_19_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_19                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_20_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_20                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_21_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_21                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_22_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_22                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_23_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_23                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_24_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_24                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_25_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_25                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W4_26_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_26                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_27_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_27                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_28_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_28                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_29_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_29                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_30_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_30                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_31_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_31                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_32_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_32                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_33_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_33                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_34_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_34                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_35_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_35                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_36_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_36                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_37_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_37                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_38_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_38                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W4_39_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_39                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_40_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_40                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_41_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_41                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W4_42_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_42                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_43_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_43                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_44_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_44                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_45_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_45                                                               | auto | 1       | 8, 16, 1         |
+|    p_ZL2W4_46_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_46                                                               | auto | 1       | 7, 16, 1         |
+|    p_ZL2W4_47_U                                                              | rom_1p |      |      |      |        | p_ZL2W4_47                                                               | auto | 1       | 8, 16, 1         |
+|    SH4_U                                                                     | rom_1p |      |      |      |        | SH4                                                                      | auto | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_LO_k                                                     |        |      | 0    | 0    |        |                                                                          |      |         |                  |
+|    p_ZL2WO_0_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_0                                                                | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_1_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_1                                                                | auto | 1       | 8, 3, 1          |
+|    p_ZL2WO_2_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_2                                                                | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_3_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_3                                                                | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_4_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_4                                                                | auto | 1       | 8, 3, 1          |
+|    p_ZL2WO_5_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_5                                                                | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_6_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_6                                                                | auto | 1       | 6, 3, 1          |
+|    p_ZL2WO_7_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_7                                                                | auto | 1       | 8, 3, 1          |
+|    p_ZL2WO_8_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_8                                                                | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_9_U                                                               | rom_1p |      |      |      |        | p_ZL2WO_9                                                                | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_10_U                                                              | rom_1p |      |      |      |        | p_ZL2WO_10                                                               | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_11_U                                                              | rom_1p |      |      |      |        | p_ZL2WO_11                                                               | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_12_U                                                              | rom_1p |      |      |      |        | p_ZL2WO_12                                                               | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_13_U                                                              | rom_1p |      |      |      |        | p_ZL2WO_13                                                               | auto | 1       | 7, 3, 1          |
+|    p_ZL2WO_14_U                                                              | rom_1p |      |      |      |        | p_ZL2WO_14                                                               | auto | 1       | 8, 3, 1          |
+|    p_ZL2WO_15_U                                                              | rom_1p |      |      |      |        | p_ZL2WO_15                                                               | auto | 1       | 5, 3, 1          |
++------------------------------------------------------------------------------+--------+------+------+------+--------+--------------------------------------------------------------------------+------+---------+------------------+
+
+
+================================================================
+== Pragma Report
+================================================================
+* Valid Pragma Syntax
++-----------------+------------------------------+-----------------------------------+
+| Type            | Options                      | Location                          |
++-----------------+------------------------------+-----------------------------------+
+| ARRAY_RESHAPE   | variable=b1_0 dim=2 complete | es_f0/cnn.cpp:14 in cnn_top, b1_0 |
+| ARRAY_RESHAPE   | variable=b2_0 dim=2 complete | es_f0/cnn.cpp:15 in cnn_top, b2_0 |
+| ARRAY_RESHAPE   | variable=b1_1 dim=2 complete | es_f0/cnn.cpp:18 in cnn_top, b1_1 |
+| ARRAY_RESHAPE   | variable=b2_1 dim=2 complete | es_f0/cnn.cpp:19 in cnn_top, b2_1 |
+| ARRAY_RESHAPE   | variable=b1_2 dim=2 complete | es_f0/cnn.cpp:22 in cnn_top, b1_2 |
+| ARRAY_RESHAPE   | variable=b2_2 dim=2 complete | es_f0/cnn.cpp:23 in cnn_top, b2_2 |
+| ARRAY_RESHAPE   | variable=b1_3 dim=2 complete | es_f0/cnn.cpp:26 in cnn_top, b1_3 |
+| ARRAY_RESHAPE   | variable=b2_3 dim=2 complete | es_f0/cnn.cpp:27 in cnn_top, b2_3 |
+| ARRAY_RESHAPE   | variable=b1_4 dim=2 complete | es_f0/cnn.cpp:30 in cnn_top, b1_4 |
+| ARRAY_RESHAPE   | variable=b2_4 dim=2 complete | es_f0/cnn.cpp:31 in cnn_top, b2_4 |
+| ARRAY_PARTITION | variable=W0 dim=2 complete   | es_f0/cnn.cpp:34 in cnn_top, W0   |
+| ARRAY_PARTITION | variable=W1 dim=2 complete   | es_f0/cnn.cpp:35 in cnn_top, W1   |
+| ARRAY_PARTITION | variable=W2 dim=2 complete   | es_f0/cnn.cpp:36 in cnn_top, W2   |
+| ARRAY_PARTITION | variable=W3 dim=2 complete   | es_f0/cnn.cpp:37 in cnn_top, W3   |
+| ARRAY_PARTITION | variable=W4 dim=2 complete   | es_f0/cnn.cpp:38 in cnn_top, W4   |
+| ARRAY_PARTITION | variable=WO dim=2 complete   | es_f0/cnn.cpp:39 in cnn_top, WO   |
+| ARRAY_PARTITION | variable=z complete          | es_f0/cnn.cpp:42 in cnn_top, z    |
+| ARRAY_PARTITION | variable=zb complete         | es_f0/cnn.cpp:43 in cnn_top, zb   |
+| ARRAY_PARTITION | variable=x0 complete         | es_f0/cnn.cpp:46 in cnn_top, x0   |
+| ARRAY_PARTITION | variable=t0 complete         | es_f0/cnn.cpp:50 in cnn_top, t0   |
+| UNROLL          |                              | es_f0/cnn.cpp:52 in cnn_top       |
+| ARRAY_PARTITION | variable=y0 complete         | es_f0/cnn.cpp:62 in cnn_top, y0   |
+| PIPELINE        | ii=1                         | es_f0/cnn.cpp:65 in cnn_top       |
+| UNROLL          |                              | es_f0/cnn.cpp:70 in cnn_top       |
+| ARRAY_PARTITION | variable=t1 complete         | es_f0/cnn.cpp:80 in cnn_top, t1   |
+| UNROLL          |                              | es_f0/cnn.cpp:82 in cnn_top       |
+| ARRAY_PARTITION | variable=y1 complete         | es_f0/cnn.cpp:92 in cnn_top, y1   |
+| PIPELINE        | ii=1                         | es_f0/cnn.cpp:95 in cnn_top       |
+| UNROLL          |                              | es_f0/cnn.cpp:100 in cnn_top      |
+| ARRAY_PARTITION | variable=t2 complete         | es_f0/cnn.cpp:110 in cnn_top, t2  |
+| UNROLL          |                              | es_f0/cnn.cpp:112 in cnn_top      |
+| ARRAY_PARTITION | variable=y2 complete         | es_f0/cnn.cpp:122 in cnn_top, y2  |
+| PIPELINE        | ii=1                         | es_f0/cnn.cpp:125 in cnn_top      |
+| UNROLL          |                              | es_f0/cnn.cpp:130 in cnn_top      |
+| ARRAY_PARTITION | variable=t3 complete         | es_f0/cnn.cpp:140 in cnn_top, t3  |
+| UNROLL          |                              | es_f0/cnn.cpp:142 in cnn_top      |
+| ARRAY_PARTITION | variable=y3 complete         | es_f0/cnn.cpp:152 in cnn_top, y3  |
+| PIPELINE        | ii=1                         | es_f0/cnn.cpp:155 in cnn_top      |
+| UNROLL          |                              | es_f0/cnn.cpp:160 in cnn_top      |
+| ARRAY_PARTITION | variable=t4 complete         | es_f0/cnn.cpp:170 in cnn_top, t4  |
+| UNROLL          |                              | es_f0/cnn.cpp:172 in cnn_top      |
+| ARRAY_PARTITION | variable=y4 complete         | es_f0/cnn.cpp:182 in cnn_top, y4  |
+| PIPELINE        | ii=1                         | es_f0/cnn.cpp:185 in cnn_top      |
+| UNROLL          |                              | es_f0/cnn.cpp:190 in cnn_top      |
+| ARRAY_PARTITION | variable=s complete          | es_f0/cnn.cpp:200 in cnn_top, s   |
+| PIPELINE        | ii=1                         | es_f0/cnn.cpp:203 in cnn_top      |
+| UNROLL          |                              | es_f0/cnn.cpp:208 in cnn_top      |
+| UNROLL          |                              | es_f0/cnn.cpp:218 in cnn_top      |
+| UNROLL          |                              | es_f0/cnn.cpp:223 in cnn_top      |
++-----------------+------------------------------+-----------------------------------+
+
+
