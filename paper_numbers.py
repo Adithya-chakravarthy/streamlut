@@ -178,6 +178,18 @@ check("env StreamLUT: median false alarms per hour (healthy parts)", float(np.me
 check("raw StreamLUT: mean false alarms per hour (healthy parts)", float(np.mean(fa["C-S"])), 971, 0)
 check("env StreamLUT: mean false alarms per hour (healthy parts)", float(np.mean(fa["Cenv"])), 559, 0)
 check("raw CNN: median false alarms per hour (healthy parts)", float(np.median(fa["E-S 8-bit"])), 1284, 0)
+check_eq("spliced healthy-to-damaged recordings (60 per fold, three folds; x 5 seeds = 900)",
+         sum(len(RS["C-S"][0][f]["binary"]["episode_stats"]) for f in FOLDS), 180)
+check_eq("runs behind each false-alarm median (3 folds x 5 seeds)", len(fa["C-S"]), 15)
+expo = {(n, s): sum(e["pre_s"] for f in FOLDS for e in RS[n][s][f]["binary"]["episode_stats"])
+        for n in NAMES for s in range(len(SEEDS))}
+check_eq("healthy exposure identical for every model and seed", max(expo.values()) - min(expo.values()) < 1e-6, True)
+check("healthy stream per seed (false-alarm exposure)", next(iter(expo.values())) / 60, 14.8, 1, " min")
+check_eq("onset rule: a damage run must last hold_s = 0.5 s", protocol.PROTOCOL["hold_s"], 0.5)
+_c = np.zeros(3 * 12000, np.int64); _y = np.zeros_like(_c); _c[12000 * 3 // 2] = 1   # one-sample damage blip, healthy part
+_c[2 * 12000:] = 1; _y[2 * 12000:] = 1
+_m = protocol.episode_metrics(_c, _y, [(2 * 12000, "onset", 0, 1)], 2, normal=0)
+check_eq("a false alarm is any entry into the damage decision, however short (one-sample blip counts)", _m["fa_pre"], 1)
 
 # ---------------------------------------------------------------- hardware (Weeks 7 and 9)
 print("\nTable III: post-route results at 100 MHz (out of context, fold 0)")
@@ -275,6 +287,13 @@ check_eq("CNN raw RT latency on the XC7S15 (abstract)", HLS["es_f0_rt2_s15"]["sy
 s15 = {k: vivado(k, S15) for k in ("cs_f0", "cenv_f0")}
 print("  Week 10a: the real-time CNN with LUTs only (XC7S15) and StreamLUT on the XC7S6")
 W10A = load("w10a_summary.json")
+csims = [b["csim"] for b in HLS.values() if b.get("csim")] + [b["csim"] for b in W10A["hls_builds"].values()]
+check_eq("CNN C++ vs 8-bit model: g++ (RT, FAST) on both inputs, decisions checked",
+         [(W9["hls"][m]["gxx"]["rt"], W9["hls"][m]["gxx"]["fast"], W9["hls"][m]["vectors"]["checked"]) for m in ("es_f0", "eenv_f0")],
+         [(True, True, 2500)] * 2)
+check_eq("CNN C++ vs 8-bit model: Vitis C simulation (RT, RT2 and RT-LUT builds), decisions per run, mismatches, all passed",
+         ({c["checked"] for c in csims}, sum(c["mismatches"] for c in csims), all(c["passed"] for c in csims), len(csims)),
+         ({2500}, 0, True, 6))
 LUTONLY = {"es_f0_rt2lut_s15": (4252, 2442, 3367, .030, .076), "eenv_f0_rt2lut_s15": (4583, 2832, 3475, .029, .080)}
 for name, (lut, ff, cyc, msps, pw) in LUTONLY.items():
     r = W10A["hls_builds"][name]
@@ -388,7 +407,21 @@ check("CNN energy per decision at 16 kHz", e10["cnn_16khz_nj"], 149, 0, " nJ")
 check("CNN energy per decision back to back", e10["cnn_max_nj"], 149, 0, " nJ")
 ratio = e10["cnn_16khz_nj"] / e10["streamlut_core_100msps_nj"]
 print(f"      CNN / StreamLUT energy per decision: {ratio:.1f} (back to back: {e10['cnn_max_nj'] / e10['streamlut_core_100msps_nj']:.1f})")
-check_eq("that ratio is 'about 330' (320-340)", 320 <= ratio < 340, True)
+rmax = e10["cnn_max_nj"] / e10["streamlut_core_100msps_nj"]
+check_eq("'about 325 times' at full rate (both CNN rates within 320-330)", (320 <= ratio <= 330, 320 <= rmax <= 330), (True, True))
+check("idle board per decision at 16 kHz", RE["idle"]["power_mw"] / 16000 * 1000, 17.6, 1, " uJ")
+check_eq("active 20-s intervals per mode: six or seven", {m10[k]["segments"] for k in ("S16K", "S100M", "REPLAY", "C16K", "CMAX")}, {6, 7})
+check("StreamLUT at one sample per clock, increase before subtracting the reads", m10["S100M"]["delta_mw"], 53.2, 1, " mW")
+check("the CNN's own sample reads back to back, by the same measure", m10["REPLAY"]["delta_mw"] * 1000 / ii, 2, 0, " uW")
+check("CNN increases: largest standard error", 100 * max(m10[k]["delta_se_mw"] / m10[k]["delta_mw"] for k in ("C16K", "CMAX")), 2.4, 1, " %")
+check("StreamLUT at 16 kHz: mean plus two standard errors, per decision", e10["streamlut_16khz_bound_nj"], 1.2, 1, " nJ")
+check_eq("that bound is under 1 % of the CNN's energy per decision", e10["streamlut_16khz_bound_nj"] / e10["cnn_16khz_nj"] < 0.01, True)
+sl = B10["sim"]["slots"]; k = next(i for i, r in enumerate(sl) if r["mode"] == "S100M")
+check_eq("energy design, RTL simulation: a 40 000-cycle full-rate interval gives 40 000 decisions (13 right after it)",
+         (sl[k]["cycles"], sl[k]["s_in"] + sl[k + 1]["s_in"], sl[k]["s_out"] + sl[k + 1]["s_out"], sl[k + 1]["s_out"]),
+         (40000, 40000, 40000, 13))
+check("energy design: worst setup slack", B10["build"]["wns_ns"], 0.65, 2, " ns")
+check("CNN back to back in the energy test (abstract: 'at 16 and 30 kS/s')", m10["CMAX"]["decisions_per_s"] / 1000, 30, 0, " kS/s")
 check("StreamLUT extra power at 16 kHz", m10["S16K"]["delta_mw"] * 1000, 6, 0, " uW")
 check("its standard error over the 20-s periods", m10["S16K"]["delta_se_mw"] * 1000, 7, 0, " uW")
 check_eq("StreamLUT at 16 kHz not resolved (|extra| < 2 standard errors)", m10["S16K"]["resolved"], False)

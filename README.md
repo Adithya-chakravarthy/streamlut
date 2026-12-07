@@ -1,5 +1,7 @@
 # StreamLUT
 
+[![DOI](https://zenodo.org/badge/github/1483615003.svg)](https://doi.org/10.5281/zenodo.24942101)
+
 Streaming weightless (lookup-table) neural networks for per-sample fault detection on small FPGAs.
 
 This repository holds the code, the generated hardware and the result files of the letter
@@ -15,7 +17,7 @@ pip install numpy
 python paper_numbers.py
 ```
 
-The script reads only `results/` and recomputes every number in the letter's tables, accuracy, alarm, hardware, energy, verification and ECG statements: 266 checks, each printed next to the value in the letter. The confidence intervals use the same bootstrap function and seed as the notebooks, so they come out identical. The rows taken from the literature (Einhaus et al.) are not checked.
+The script reads only `results/` and recomputes every number in the letter's tables, accuracy, alarm, hardware, energy, verification and ECG statements: 284 checks, each printed next to the value in the letter. The confidence intervals use the same bootstrap function and seed as the notebooks, so they come out identical. The rows taken from the literature (Einhaus et al.) are not checked.
 
 ## Where each result comes from
 
@@ -243,4 +245,4 @@ python paper_numbers.py
 Code: MIT (see LICENSE). The data sets keep their own licences (see Data); the Paderborn test excerpts in `hardware/cnn_hls/*/stim.txt` and `expect.txt` are under CC BY-NC 4.0, not MIT.
 
 ## Citation
-If you use this code, please cite the letter (see `CITATION.cff`; the DOI of the archived release is on the Zenodo badge once it exists).
+If you use this code, please cite the letter (see `CITATION.cff`). The releases are archived on Zenodo: https://doi.org/10.5281/zenodo.24942101 resolves to the newest release (v1.0: https://doi.org/10.5281/zenodo.24942102).
