@@ -14,8 +14,9 @@ Each JSON report is the file its notebook saved, unchanged (local paths included
 | `w10a_summary.json` | `w10a_host.py` (Week 10a) | StreamLUT on the XC7S6 (Vivado) and the LUT-only CNN on the XC7S15 (Vitis HLS): C simulation, resources, timing, power |
 | `hls_summary.json` | `hls_host.py` (Week 9 and the RT2 rebuild) | all 12 Vitis HLS builds: C simulation, synthesis and implementation figures |
 | `vitis_cnn/` | Vitis HLS 2025.1 | per build (including the two Week 10a `*_rt2lut_s15` builds): `csynth.rpt` and the routed utilization, timing, power and status reports; for the two FAST builds that do not fit the XC7S15, the utilization errors from the log |
+| `w10b/` | `w10b_host.py` (xsim check and build) and `w10b_log.py` (measurement), Week 10b | the energy test on the Cmod A7: the xsim check of the mode schedule (`w10b_sim_result.txt`), the build summary and Vivado reports (`w10b_build.json`, `w10b_util.txt`, `w10b_util_hier.txt`, `w10b_timing.txt`, `w10b_power.txt`), the INA219 log of the 22-min run (`w10b_log_20261207_192617.csv`: per 250-ms window and mode, the number of conversions and the sums of the shunt and bus readings) and its analysis (`w10b_energy.json`: the power of each mode against the idle slots around it, and the energy per decision) |
 | `w8_report.json` | Week 8 notebook | simulation of the board designs at their UART pins |
 | `board_report.json` | `board_host.py` on the Cmod A7 | the board test: every decision byte and every per-stream CRC-32 compared, with the builds' timing |
 | `w6_report.json`, `w6c_report.json` | Week 6 and 6c notebooks | ECG (MIT-BIH AFDB): record-wise cross-validation with amplitude, envelope and difference inputs |
 
-Vivado's power figures are vectorless estimates at default switching activity; no energy was measured on the board.
+Vivado's power figures are vectorless estimates at default switching activity. The energy per decision in the letter was measured on the board (`w10b/`).

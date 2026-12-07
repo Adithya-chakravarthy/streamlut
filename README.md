@@ -15,7 +15,7 @@ pip install numpy
 python paper_numbers.py
 ```
 
-The script reads only `results/` and recomputes every number in the letter's tables, accuracy, alarm, hardware, verification and ECG statements: 219 checks, each printed next to the value in the letter. The confidence intervals use the same bootstrap function and seed as the notebooks, so they come out identical. The rows taken from the literature (Einhaus et al.) are not checked.
+The script reads only `results/` and recomputes every number in the letter's tables, accuracy, alarm, hardware, energy, verification and ECG statements: 266 checks, each printed next to the value in the letter. The confidence intervals use the same bootstrap function and seed as the notebooks, so they come out identical. The rows taken from the literature (Einhaus et al.) are not checked.
 
 ## Where each result comes from
 
@@ -29,7 +29,7 @@ The script reads only `results/` and recomputes every number in the letter's tab
 | Table III, StreamLUT rows; cost model; Fmax | Week 7 (Vivado out-of-context builds of `hardware/streamlut_verilog/`) | `results/vivado_streamlut/`, `results/w7_report.json` |
 | Table III, CNN rows | Week 9 (FAST) and the RT2 rebuild (Vitis HLS 2025.1) | `results/hls_summary.json`, `results/vitis_cnn/` |
 | Table III, CNN RT-LUT rows; StreamLUT on the XC7S6 | Week 10a (Vitis HLS 2025.1 `-DRT2 -DLUTONLY`; Vivado out of context) | `results/w10a_summary.json`, `results/vitis_cnn/*_rt2lut_s15/`, `results/vivado_streamlut/*/*_xc7s6csga225-1_*.txt` |
-| Measured energy per decision | Week 10b (Cmod A7, INA219 on the VU pin) | `hardware/w10b/`, `streamlut/w10b_host.py`, `streamlut/w10b_log.py` (results to come) |
+| Measured energy per decision | Week 10b (Cmod A7, INA219 on the VU pin; design and scripts in `hardware/w10b/`, `streamlut/w10b_host.py`, `streamlut/w10b_log.py`) | `results/w10b/` (`w10b_energy.json`, the INA219 log `w10b_log_20261207_192617.csv`, the build reports) |
 | Verilator simulation of every test sample | Week 7 | `results/w7_report.json` |
 | Board test (Cmod A7, 2-Mbaud UART) | Week 8 | `results/board_report.json`, `results/w8_report.json` |
 | Limitations: ECG (MIT-BIH AFDB) | Weeks 6 and 6c | `results/w6_report.json`, `results/w6c_report.json` |
@@ -164,7 +164,7 @@ The work was run week by week. Each step's questions and decision rules were wri
 - `paper_numbers.py`: recomputes every number in the letter's tables and results from `results/` and compares it with the printed value.
 
 ## Data
-No data set is stored here; the notebooks download them.
+No data set is stored here; the notebooks download them. The one exception is the CNN's test stimulus: `hardware/cnn_hls/*/stim.txt` holds short excerpts of the Paderborn test streams as 12-bit codes, with the CNN's expected outputs in `expect.txt`. They drive the C simulation and, in Week 10b, the samples held on chip. They are derived from the Paderborn data and keep that licence (CC BY-NC 4.0, attribution below), not the MIT licence of the code.
 
 **CWRU (pilot):**
 - From engineering.case.edu.
@@ -240,7 +240,7 @@ python paper_numbers.py
 `python -c "from streamlut import rtl; rtl.self_test()"` checks the generator's wiring in Python (no simulator needed); the Week 7 notebook then simulates the Verilog itself with Verilator and iverilog. `python -c "from streamlut import board; board.self_test()"` checks the board protocol: the expected bytes against an independent emulation, the CRC, and the packet layouts. `python -c "from streamlut import cnnq, cnn_hls; cnnq.self_test(); cnn_hls.self_test()"` checks the fixed-point CNN and compiles its C++ (RT, RT2 and FAST) with g++. `python paper_numbers.py` recomputes the letter's numbers from `results/` (about 20 s).
 
 ## License
-Code: MIT (see LICENSE). No data are stored here; the data sets keep their own licences (see Data).
+Code: MIT (see LICENSE). The data sets keep their own licences (see Data); the Paderborn test excerpts in `hardware/cnn_hls/*/stim.txt` and `expect.txt` are under CC BY-NC 4.0, not MIT.
 
 ## Citation
 If you use this code, please cite the letter (see `CITATION.cff`; the DOI of the archived release is on the Zenodo badge once it exists).
