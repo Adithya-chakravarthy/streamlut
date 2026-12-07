@@ -1,0 +1,444 @@
+
+
+================================================================
+== Synthesis Summary Report of 'cnn_top'
+================================================================
++ General Information: 
+    * Date:           Mon Dec  7 15:52:13 2026
+    * Version:        2025.1 (Build 6135595 on May 21 2025)
+    * Project:        es_f0_rt2lut_s15
+    * Solution:       hls (Vivado IP Flow Target)
+    * Product family: spartan7
+    * Target device:  xc7s15-csga225-1
+    
+
++ Performance & Resource Estimates: 
+    
+    PS: '+' for module; 'o' for loop; '*' for dataflow
+    +------------------------+---------+-------+---------+-----------+----------+---------+------+----------+------+----+------------+--------------+-----+
+    |         Modules        |  Issue  |       |       Latency       | Iteration|         | Trip |          |      |    |            |              |     |
+    |         & Loops        |   Type  | Slack | (cycles)|    (ns)   |  Latency | Interval| Count| Pipelined| BRAM | DSP|     FF     |      LUT     | URAM|
+    +------------------------+---------+-------+---------+-----------+----------+---------+------+----------+------+----+------------+--------------+-----+
+    |+ cnn_top               |   Timing|  -2.46|     3366|  3.366e+04|         -|     3367|     -|        no|     -|   -|  5303 (33%)|  10710 (133%)|    -|
+    | + cnn_top_Pipeline_M0  |   Timing|  -2.46|       55|    550.000|         -|       49|     -|    rewind|     -|   -|    565 (3%)|    1016 (12%)|    -|
+    |  o M0                  |        -|   7.30|       53|    530.000|         7|        1|    48|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_G1  |        -|   1.53|       34|    340.000|         -|       33|     -|    rewind|     -|   -|    41 (~0%)|      129 (1%)|    -|
+    |  o G1                  |       II|   7.30|       32|    320.000|         2|        2|    16|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_M1  |        -|   0.63|      775|  7.750e+03|         -|      769|     -|    rewind|     -|   -|    750 (4%)|    1172 (14%)|    -|
+    |  o M1                  |        -|   7.30|      773|  7.730e+03|         7|        1|   768|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_G2  |        -|   1.51|       34|    340.000|         -|       33|     -|    rewind|     -|   -|    45 (~0%)|      178 (2%)|    -|
+    |  o G2                  |       II|   7.30|       32|    320.000|         2|        2|    16|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_M2  |        -|   0.63|      775|  7.750e+03|         -|      769|     -|    rewind|     -|   -|    748 (4%)|    1168 (14%)|    -|
+    |  o M2                  |        -|   7.30|      773|  7.730e+03|         7|        1|   768|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_G3  |        -|   1.44|       34|    340.000|         -|       33|     -|    rewind|     -|   -|    49 (~0%)|      372 (4%)|    -|
+    |  o G3                  |       II|   7.30|       32|    320.000|         2|        2|    16|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_M3  |        -|   0.63|      775|  7.750e+03|         -|      769|     -|    rewind|     -|   -|    748 (4%)|    1168 (14%)|    -|
+    |  o M3                  |        -|   7.30|      773|  7.730e+03|         7|        1|   768|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_G4  |        -|   1.38|       34|    340.000|         -|       33|     -|    rewind|     -|   -|    53 (~0%)|    1142 (14%)|    -|
+    |  o G4                  |       II|   7.30|       32|    320.000|         2|        2|    16|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_M4  |        -|   0.63|      775|  7.750e+03|         -|      769|     -|    rewind|     -|   -|    749 (4%)|    1170 (14%)|    -|
+    |  o M4                  |        -|   7.30|      773|  7.730e+03|         7|        1|   768|       yes|     -|   -|           -|             -|    -|
+    | + cnn_top_Pipeline_MO  |        -|   0.72|       52|    520.000|         -|       49|     -|    rewind|     -|   -|    595 (3%)|     926 (11%)|    -|
+    |  o MO                  |        -|   7.30|       50|    500.000|         4|        1|    48|       yes|     -|   -|           -|             -|    -|
+    +------------------------+---------+-------+---------+-----------+----------+---------+------+----------+------+----+------------+--------------+-----+
+
+
+================================================================
+== HW Interfaces
+================================================================
+* Other Ports
++----------+---------+-----------+----------+
+| Port     | Mode    | Direction | Bitwidth |
++----------+---------+-----------+----------+
+| code_in  | ap_none | in        | 13       |
+| dec      | ap_vld  | out       | 2        |
+| dec2     | ap_vld  | out       | 1        |
+| first_in | ap_none | in        | 1        |
+| s0       | ap_vld  | out       | 32       |
+| s1       | ap_vld  | out       | 32       |
+| s2       | ap_vld  | out       | 32       |
+| speed_in | ap_none | in        | 1        |
++----------+---------+-----------+----------+
+
+* TOP LEVEL CONTROL
++-----------+------------+-----------------------------------+
+| Interface | Type       | Ports                             |
++-----------+------------+-----------------------------------+
+| ap_clk    | clock      | ap_clk                            |
+| ap_rst    | reset      | ap_rst                            |
+| ap_ctrl   | ap_ctrl_hs | ap_done ap_idle ap_ready ap_start |
++-----------+------------+-----------------------------------+
+
+
+================================================================
+== SW I/O Information
+================================================================
+* Top Function Arguments
++----------+-----------+-------------+
+| Argument | Direction | Datatype    |
++----------+-----------+-------------+
+| code_in  | in        | ap_int<13>  |
+| first_in | in        | ap_uint<1>  |
+| speed_in | in        | ap_uint<1>  |
+| s0       | out       | ap_int<32>* |
+| s1       | out       | ap_int<32>* |
+| s2       | out       | ap_int<32>* |
+| dec      | out       | ap_uint<2>* |
+| dec2     | out       | ap_uint<1>* |
++----------+-----------+-------------+
+
+* SW-to-HW Mapping
++----------+--------------+---------+
+| Argument | HW Interface | HW Type |
++----------+--------------+---------+
+| code_in  | code_in      | port    |
+| first_in | first_in     | port    |
+| speed_in | speed_in     | port    |
+| s0       | s0           | port    |
+| s0       | s0_ap_vld    | port    |
+| s1       | s1           | port    |
+| s1       | s1_ap_vld    | port    |
+| s2       | s2           | port    |
+| s2       | s2_ap_vld    | port    |
+| dec      | dec          | port    |
+| dec      | dec_ap_vld   | port    |
+| dec2     | dec2         | port    |
+| dec2     | dec2_ap_vld  | port    |
++----------+--------------+---------+
+
+
+================================================================
+== Bind Op Report
+================================================================
++-------------------------------+-----+--------+-------------------+--------+-----------+---------+
+| Name                          | DSP | Pragma | Variable          | Op     | Impl      | Latency |
++-------------------------------+-----+--------+-------------------+--------+-----------+---------+
+| + cnn_top                     | 0   |        |                   |        |           |         |
+|   icmp_ln177_fu_485_p2        |     |        | icmp_ln177        | seteq  | auto      | 0       |
+|   add_ln177_fu_491_p2         |     |        | add_ln177         | add    | fabric    | 0       |
+|   select_ln177_fu_497_p3      |     |        | select_ln177      | select | auto_sel  | 0       |
+|   icmp_ln244_fu_528_p2        |     |        | icmp_ln244        | seteq  | auto      | 0       |
+|   add_ln244_fu_534_p2         |     |        | add_ln244         | add    | fabric    | 0       |
+|   select_ln244_fu_540_p3      |     |        | select_ln244      | select | auto_sel  | 0       |
+|   icmp_ln311_fu_571_p2        |     |        | icmp_ln311        | seteq  | auto      | 0       |
+|   add_ln311_fu_577_p2         |     |        | add_ln311         | add    | fabric    | 0       |
+|   select_ln311_fu_583_p3      |     |        | select_ln311      | select | auto_sel  | 0       |
+|   icmp_ln378_fu_614_p2        |     |        | icmp_ln378        | seteq  | auto      | 0       |
+|   add_ln378_fu_620_p2         |     |        | add_ln378         | add    | fabric    | 0       |
+|   select_ln378_fu_626_p3      |     |        | select_ln378      | select | auto_sel  | 0       |
+|   icmp_ln482_fu_664_p2        |     |        | icmp_ln482        | setlt  | auto      | 0       |
+|   xor_ln482_fu_670_p2         |     |        | xor_ln482         | xor    | auto      | 0       |
+|   sf_fu_676_p3                |     |        | sf                | select | auto_sel  | 0       |
+|   ref_tmp584_0_2171_fu_774_p3 |     |        | ref_tmp584_0_2171 | select | auto_sel  | 0       |
+|   empty_fu_782_p3             |     |        | empty             | select | auto_sel  | 0       |
+|   empty_27_fu_790_p3          |     |        | empty_27          | select | auto_sel  | 0       |
+|   empty_28_fu_878_p3          |     |        | empty_28          | select | auto_sel  | 0       |
+|   ref_tmp660_0_fu_884_p3      |     |        | ref_tmp660_0      | select | auto_sel  | 0       |
+|   d_fu_891_p2                 |     |        | d                 | setgt  | auto      | 0       |
+|   select_ln480_fu_911_p3      |     |        | select_ln480      | select | auto_sel  | 0       |
+|   icmp_ln480_1_fu_917_p2      |     |        | icmp_ln480_1      | setgt  | auto      | 0       |
+|   dec                         |     |        | d_2               | select | auto_sel  | 0       |
+|   dec2                        |     |        | icmp_ln485        | setgt  | auto      | 0       |
+|  + cnn_top_Pipeline_M0        | 0   |        |                   |        |           |         |
+|    icmp_ln115_fu_197_p2       |     |        | icmp_ln115        | seteq  | auto      | 0       |
+|    n_9_fu_203_p2              |     |        | n_9               | add    | fabric    | 0       |
+|    icmp_ln117_fu_220_p2       |     |        | icmp_ln117        | seteq  | auto      | 0       |
+|    icmp_ln117_1_fu_226_p2     |     |        | icmp_ln117_1      | seteq  | auto      | 0       |
+|    select_ln117_fu_302_p3     |     |        | select_ln117      | select | auto_sel  | 0       |
+|    v_fu_307_p3                |     |        | v                 | select | auto_sel  | 0       |
+|    base_fu_337_p3             |     |        | base              | select | auto_sel  | 0       |
+|    mul_17s_8s_25_1_1_U1       |     | yes    | prod              | mul    | fabric    | 0       |
+|    acc_4_fu_347_p2            |     |        | acc_4             | add    | fabric    | 0       |
+|    icmp_ln126_fu_269_p2       |     |        | icmp_ln126        | seteq  | auto      | 0       |
+|    k_16_fu_275_p2             |     |        | k_16              | add    | fabric    | 0       |
+|    add_ln8_fu_353_p2          |     |        | add_ln8           | add    | fabric    | 0       |
+|    shl_ln8_fu_367_p2          |     |        | shl_ln8           | shl    | auto_pipe | 0       |
+|    add_ln8_1_fu_391_p2        |     |        | add_ln8_1         | add    | fabric    | 0       |
+|    v_9_fu_397_p2              |     |        | v_9               | ashr   | auto_pipe | 0       |
+|    icmp_ln10_fu_421_p2        |     |        | icmp_ln10         | setgt  | auto      | 0       |
+|    xor_ln10_fu_429_p2         |     |        | xor_ln10          | xor    | auto      | 0       |
+|    select_ln10_3_fu_434_p3    |     |        | select_ln10_3     | select | auto_sel  | 0       |
+|    or_ln10_fu_442_p2          |     |        | or_ln10           | or     | auto      | 0       |
+|    select_ln10_fu_447_p3      |     |        | select_ln10       | select | auto_sel  | 0       |
+|    o_10_fu_286_p2             |     |        | o_10              | add    | fabric    | 0       |
+|  + cnn_top_Pipeline_G1        | 0   |        |                   |        |           |         |
+|    icmp_ln168_fu_149_p2       |     |        | icmp_ln168        | seteq  | auto      | 0       |
+|    add_ln168_fu_155_p2        |     |        | add_ln168         | add    | fabric    | 0       |
+|    add_ln170_fu_170_p2        |     |        | add_ln170         | add    | fabric    | 0       |
+|  + cnn_top_Pipeline_M1        | 0   |        |                   |        |           |         |
+|    icmp_ln182_fu_254_p2       |     |        | icmp_ln182        | seteq  | auto      | 0       |
+|    n_7_fu_260_p2              |     |        | n_7               | add    | fabric    | 0       |
+|    or_ln185_fu_281_p2         |     |        | or_ln185          | or     | auto      | 0       |
+|    icmp_ln185_fu_287_p2       |     |        | icmp_ln185        | seteq  | auto      | 0       |
+|    sub_ln187_fu_317_p2        |     |        | sub_ln187         | sub    | fabric    | 0       |
+|    base_fu_481_p3             |     |        | base              | select | auto_sel  | 0       |
+|    mul_8s_8ns_16_1_1_U16      |     | yes    | prod              | mul    | fabric    | 0       |
+|    acc_fu_491_p2              |     |        | acc               | add    | fabric    | 0       |
+|    icmp_ln193_fu_347_p2       |     |        | icmp_ln193        | seteq  | auto      | 0       |
+|    icmp_ln193_1_fu_353_p2     |     |        | icmp_ln193_1      | seteq  | auto      | 0       |
+|    and_ln193_fu_359_p2        |     |        | and_ln193         | and    | auto      | 0       |
+|    add_ln8_2_fu_497_p2        |     |        | add_ln8_2         | add    | fabric    | 0       |
+|    shl_ln8_fu_507_p2          |     |        | shl_ln8           | shl    | auto_pipe | 0       |
+|    add_ln8_3_fu_527_p2        |     |        | add_ln8_3         | add    | fabric    | 0       |
+|    v_7_fu_533_p2              |     |        | v_7               | ashr   | auto_pipe | 0       |
+|    icmp_ln10_fu_557_p2        |     |        | icmp_ln10         | setgt  | auto      | 0       |
+|    xor_ln10_fu_565_p2         |     |        | xor_ln10          | xor    | auto      | 0       |
+|    select_ln10_fu_570_p3      |     |        | select_ln10       | select | auto_sel  | 0       |
+|    or_ln10_fu_578_p2          |     |        | or_ln10           | or     | auto      | 0       |
+|    select_ln10_1_fu_583_p3    |     |        | select_ln10_1     | select | auto_sel  | 0       |
+|    o_fu_368_p2                |     |        | o                 | add    | fabric    | 0       |
+|    k_13_fu_374_p2             |     |        | k_13              | add    | fabric    | 0       |
+|    k_14_fu_380_p3             |     |        | k_14              | select | auto_sel  | 0       |
+|    o_9_fu_388_p3              |     |        | o_9               | select | auto_sel  | 0       |
+|    c_10_fu_396_p2             |     |        | c_10              | add    | fabric    | 0       |
+|    c_8_fu_402_p3              |     |        | c_8               | select | auto_sel  | 0       |
+|    k_8_fu_410_p3              |     |        | k_8               | select | auto_sel  | 0       |
+|    o_8_fu_418_p3              |     |        | o_8               | select | auto_sel  | 0       |
+|  + cnn_top_Pipeline_G2        | 0   |        |                   |        |           |         |
+|    icmp_ln235_fu_149_p2       |     |        | icmp_ln235        | seteq  | auto      | 0       |
+|    add_ln235_fu_155_p2        |     |        | add_ln235         | add    | fabric    | 0       |
+|    add_ln237_fu_170_p2        |     |        | add_ln237         | add    | fabric    | 0       |
+|  + cnn_top_Pipeline_M2        | 0   |        |                   |        |           |         |
+|    icmp_ln249_fu_254_p2       |     |        | icmp_ln249        | seteq  | auto      | 0       |
+|    n_6_fu_260_p2              |     |        | n_6               | add    | fabric    | 0       |
+|    or_ln252_fu_281_p2         |     |        | or_ln252          | or     | auto      | 0       |
+|    icmp_ln252_fu_287_p2       |     |        | icmp_ln252        | seteq  | auto      | 0       |
+|    sub_ln254_fu_317_p2        |     |        | sub_ln254         | sub    | fabric    | 0       |
+|    base_fu_481_p3             |     |        | base              | select | auto_sel  | 0       |
+|    mul_8s_8ns_16_1_1_U31      |     | yes    | prod              | mul    | fabric    | 0       |
+|    acc_fu_491_p2              |     |        | acc               | add    | fabric    | 0       |
+|    icmp_ln260_fu_347_p2       |     |        | icmp_ln260        | seteq  | auto      | 0       |
+|    icmp_ln260_1_fu_353_p2     |     |        | icmp_ln260_1      | seteq  | auto      | 0       |
+|    and_ln260_fu_359_p2        |     |        | and_ln260         | and    | auto      | 0       |
+|    add_ln8_fu_497_p2          |     |        | add_ln8           | add    | fabric    | 0       |
+|    shl_ln8_fu_507_p2          |     |        | shl_ln8           | shl    | auto_pipe | 0       |
+|    add_ln8_3_fu_527_p2        |     |        | add_ln8_3         | add    | fabric    | 0       |
+|    v_6_fu_533_p2              |     |        | v_6               | ashr   | auto_pipe | 0       |
+|    icmp_ln10_fu_557_p2        |     |        | icmp_ln10         | setgt  | auto      | 0       |
+|    xor_ln10_fu_565_p2         |     |        | xor_ln10          | xor    | auto      | 0       |
+|    select_ln10_fu_570_p3      |     |        | select_ln10       | select | auto_sel  | 0       |
+|    or_ln10_fu_578_p2          |     |        | or_ln10           | or     | auto      | 0       |
+|    select_ln10_2_fu_583_p3    |     |        | select_ln10_2     | select | auto_sel  | 0       |
+|    o_fu_368_p2                |     |        | o                 | add    | fabric    | 0       |
+|    k_10_fu_374_p2             |     |        | k_10              | add    | fabric    | 0       |
+|    k_11_fu_380_p3             |     |        | k_11              | select | auto_sel  | 0       |
+|    o_7_fu_388_p3              |     |        | o_7               | select | auto_sel  | 0       |
+|    c_8_fu_396_p2              |     |        | c_8               | add    | fabric    | 0       |
+|    c_9_fu_402_p3              |     |        | c_9               | select | auto_sel  | 0       |
+|    k_12_fu_410_p3             |     |        | k_12              | select | auto_sel  | 0       |
+|    o_8_fu_418_p3              |     |        | o_8               | select | auto_sel  | 0       |
+|  + cnn_top_Pipeline_G3        | 0   |        |                   |        |           |         |
+|    icmp_ln302_fu_149_p2       |     |        | icmp_ln302        | seteq  | auto      | 0       |
+|    add_ln302_fu_155_p2        |     |        | add_ln302         | add    | fabric    | 0       |
+|    add_ln304_fu_170_p2        |     |        | add_ln304         | add    | fabric    | 0       |
+|  + cnn_top_Pipeline_M3        | 0   |        |                   |        |           |         |
+|    icmp_ln316_fu_254_p2       |     |        | icmp_ln316        | seteq  | auto      | 0       |
+|    n_5_fu_260_p2              |     |        | n_5               | add    | fabric    | 0       |
+|    or_ln319_fu_281_p2         |     |        | or_ln319          | or     | auto      | 0       |
+|    icmp_ln319_fu_287_p2       |     |        | icmp_ln319        | seteq  | auto      | 0       |
+|    sub_ln321_fu_317_p2        |     |        | sub_ln321         | sub    | fabric    | 0       |
+|    base_fu_481_p3             |     |        | base              | select | auto_sel  | 0       |
+|    mul_8s_8ns_16_1_1_U45      |     | yes    | prod              | mul    | fabric    | 0       |
+|    acc_3_fu_491_p2            |     |        | acc_3             | add    | fabric    | 0       |
+|    icmp_ln327_fu_347_p2       |     |        | icmp_ln327        | seteq  | auto      | 0       |
+|    icmp_ln327_1_fu_353_p2     |     |        | icmp_ln327_1      | seteq  | auto      | 0       |
+|    and_ln327_fu_359_p2        |     |        | and_ln327         | and    | auto      | 0       |
+|    add_ln8_fu_497_p2          |     |        | add_ln8           | add    | fabric    | 0       |
+|    shl_ln8_fu_507_p2          |     |        | shl_ln8           | shl    | auto_pipe | 0       |
+|    add_ln8_2_fu_527_p2        |     |        | add_ln8_2         | add    | fabric    | 0       |
+|    v_4_fu_533_p2              |     |        | v_4               | ashr   | auto_pipe | 0       |
+|    icmp_ln10_fu_557_p2        |     |        | icmp_ln10         | setgt  | auto      | 0       |
+|    xor_ln10_fu_565_p2         |     |        | xor_ln10          | xor    | auto      | 0       |
+|    select_ln10_fu_570_p3      |     |        | select_ln10       | select | auto_sel  | 0       |
+|    or_ln10_fu_578_p2          |     |        | or_ln10           | or     | auto      | 0       |
+|    select_ln10_2_fu_583_p3    |     |        | select_ln10_2     | select | auto_sel  | 0       |
+|    o_4_fu_368_p2              |     |        | o_4               | add    | fabric    | 0       |
+|    k_7_fu_374_p2              |     |        | k_7               | add    | fabric    | 0       |
+|    k_8_fu_380_p3              |     |        | k_8               | select | auto_sel  | 0       |
+|    o_5_fu_388_p3              |     |        | o_5               | select | auto_sel  | 0       |
+|    c_6_fu_396_p2              |     |        | c_6               | add    | fabric    | 0       |
+|    c_7_fu_402_p3              |     |        | c_7               | select | auto_sel  | 0       |
+|    k_9_fu_410_p3              |     |        | k_9               | select | auto_sel  | 0       |
+|    o_6_fu_418_p3              |     |        | o_6               | select | auto_sel  | 0       |
+|  + cnn_top_Pipeline_G4        | 0   |        |                   |        |           |         |
+|    icmp_ln369_fu_149_p2       |     |        | icmp_ln369        | seteq  | auto      | 0       |
+|    add_ln369_fu_155_p2        |     |        | add_ln369         | add    | fabric    | 0       |
+|    add_ln371_fu_170_p2        |     |        | add_ln371         | add    | fabric    | 0       |
+|  + cnn_top_Pipeline_M4        | 0   |        |                   |        |           |         |
+|    icmp_ln383_fu_252_p2       |     |        | icmp_ln383        | seteq  | auto      | 0       |
+|    n_4_fu_258_p2              |     |        | n_4               | add    | fabric    | 0       |
+|    or_ln386_fu_279_p2         |     |        | or_ln386          | or     | auto      | 0       |
+|    icmp_ln386_fu_285_p2       |     |        | icmp_ln386        | seteq  | auto      | 0       |
+|    sub_ln388_fu_315_p2        |     |        | sub_ln388         | sub    | fabric    | 0       |
+|    base_fu_479_p3             |     |        | base              | select | auto_sel  | 0       |
+|    mul_8s_8ns_16_1_1_U59      |     | yes    | prod              | mul    | fabric    | 0       |
+|    acc_2_fu_489_p2            |     |        | acc_2             | add    | fabric    | 0       |
+|    icmp_ln394_fu_345_p2       |     |        | icmp_ln394        | seteq  | auto      | 0       |
+|    icmp_ln394_1_fu_351_p2     |     |        | icmp_ln394_1      | seteq  | auto      | 0       |
+|    and_ln394_fu_357_p2        |     |        | and_ln394         | and    | auto      | 0       |
+|    add_ln8_fu_495_p2          |     |        | add_ln8           | add    | fabric    | 0       |
+|    shl_ln8_fu_505_p2          |     |        | shl_ln8           | shl    | auto_pipe | 0       |
+|    add_ln8_1_fu_525_p2        |     |        | add_ln8_1         | add    | fabric    | 0       |
+|    v_2_fu_531_p2              |     |        | v_2               | ashr   | auto_pipe | 0       |
+|    icmp_ln10_fu_555_p2        |     |        | icmp_ln10         | setgt  | auto      | 0       |
+|    xor_ln10_fu_563_p2         |     |        | xor_ln10          | xor    | auto      | 0       |
+|    select_ln10_fu_568_p3      |     |        | select_ln10       | select | auto_sel  | 0       |
+|    or_ln10_fu_576_p2          |     |        | or_ln10           | or     | auto      | 0       |
+|    select_ln10_1_fu_581_p3    |     |        | select_ln10_1     | select | auto_sel  | 0       |
+|    o_1_fu_366_p2              |     |        | o_1               | add    | fabric    | 0       |
+|    k_4_fu_372_p2              |     |        | k_4               | add    | fabric    | 0       |
+|    o_2_fu_378_p3              |     |        | o_2               | select | auto_sel  | 0       |
+|    k_5_fu_386_p3              |     |        | k_5               | select | auto_sel  | 0       |
+|    c_4_fu_394_p2              |     |        | c_4               | add    | fabric    | 0       |
+|    o_3_fu_400_p3              |     |        | o_3               | select | auto_sel  | 0       |
+|    k_6_fu_408_p3              |     |        | k_6               | select | auto_sel  | 0       |
+|    c_5_fu_416_p3              |     |        | c_5               | select | auto_sel  | 0       |
+|  + cnn_top_Pipeline_MO        | 0   |        |                   |        |           |         |
+|    icmp_ln439_fu_179_p2       |     |        | icmp_ln439        | seteq  | auto      | 0       |
+|    n_2_fu_185_p2              |     |        | n_2               | add    | fabric    | 0       |
+|    icmp_ln441_fu_201_p2       |     |        | icmp_ln441        | seteq  | auto      | 0       |
+|    base_fu_334_p3             |     |        | base              | select | auto_sel  | 0       |
+|    add_ln443_fu_229_p2        |     |        | add_ln443         | add    | fabric    | 0       |
+|    mul_8ns_8s_16_1_1_U67      |     | yes    | prod              | mul    | fabric    | 0       |
+|    v_fu_344_p2                |     |        | v                 | add    | fabric    | 0       |
+|    icmp_ln449_fu_240_p2       |     |        | icmp_ln449        | seteq  | auto      | 0       |
+|    c_1_fu_246_p2              |     |        | c_1               | add    | fabric    | 0       |
+|    icmp_ln449_1_fu_252_p2     |     |        | icmp_ln449_1      | seteq  | auto      | 0       |
+|    s_1_fu_354_p3              |     |        | s_1               | select | auto_sel  | 0       |
+|    icmp_ln449_2_fu_258_p2     |     |        | icmp_ln449_2      | seteq  | auto      | 0       |
+|    s_2_fu_361_p3              |     |        | s_2               | select | auto_sel  | 0       |
+|    icmp_ln449_3_fu_264_p2     |     |        | icmp_ln449_3      | seteq  | auto      | 0       |
+|    s_3_fu_368_p3              |     |        | s_3               | select | auto_sel  | 0       |
+|    k_1_fu_270_p2              |     |        | k_1               | add    | fabric    | 0       |
+|    s_4_fu_375_p3              |     |        | s_4               | select | auto_sel  | 0       |
+|    s_5_fu_382_p3              |     |        | s_5               | select | auto_sel  | 0       |
+|    s_6_fu_389_p3              |     |        | s_6               | select | auto_sel  | 0       |
+|    k_2_fu_276_p3              |     |        | k_2               | select | auto_sel  | 0       |
+|    c_2_fu_284_p3              |     |        | c_2               | select | auto_sel  | 0       |
++-------------------------------+-----+--------+-------------------+--------+-----------+---------+
+
+
+================================================================
+== Storage Report
+================================================================
++------------------------+--------------+------+------+------+--------+----------+--------+---------+------------------+
+| Name                   | Usage        | Type | BRAM | URAM | Pragma | Variable | Impl   | Latency | Bitwidth, Depth, |
+|                        |              |      |      |      |        |          |        |         | Banks            |
++------------------------+--------------+------+------+------+--------+----------+--------+---------+------------------+
+| + cnn_top              |              |      | 0    | 0    |        |          |        |         |                  |
+|   y0_U                 | ram_1p array |      |      |      |        | y0       | auto   | 1       | 8, 16, 1         |
+|   ta1_U                | ram_1p array |      |      |      |        | ta1      | auto   | 1       | 8, 16, 1         |
+|   tb1_U                | ram_1p array |      |      |      |        | tb1      | auto   | 1       | 8, 16, 1         |
+|   tc1_U                | ram_1p array |      |      |      |        | tc1      | auto   | 1       | 8, 16, 1         |
+|   y1_U                 | ram_1p array |      |      |      |        | y1       | auto   | 1       | 8, 16, 1         |
+|   ta2_U                | ram_1p array |      |      |      |        | ta2      | auto   | 1       | 8, 16, 1         |
+|   tb2_U                | ram_1p array |      |      |      |        | tb2      | auto   | 1       | 8, 16, 1         |
+|   tc2_U                | ram_1p array |      |      |      |        | tc2      | auto   | 1       | 8, 16, 1         |
+|   y2_U                 | ram_1p array |      |      |      |        | y2       | auto   | 1       | 8, 16, 1         |
+|   ta3_U                | ram_1p array |      |      |      |        | ta3      | auto   | 1       | 8, 16, 1         |
+|   tb3_U                | ram_1p array |      |      |      |        | tb3      | auto   | 1       | 8, 16, 1         |
+|   tc3_U                | ram_1p array |      |      |      |        | tc3      | auto   | 1       | 8, 16, 1         |
+|   y3_U                 | ram_1p array |      |      |      |        | y3       | auto   | 1       | 8, 16, 1         |
+|   ta4_U                | ram_1p array |      |      |      |        | ta4      | auto   | 1       | 8, 16, 1         |
+|   tb4_U                | ram_1p array |      |      |      |        | tb4      | auto   | 1       | 8, 16, 1         |
+|   tc4_U                | ram_1p array |      |      |      |        | tc4      | auto   | 1       | 8, 16, 1         |
+|   y4_U                 | ram_1p array |      |      |      |        | y4       | auto   | 1       | 8, 16, 1         |
+|   b1_0_U               | ram_1p       |      |      |      | pragma | b1_0     | lutram | 1       | 17, 1, 1         |
+|   b2_0_U               | ram_1p       |      |      |      | pragma | b2_0     | lutram | 1       | 17, 1, 1         |
+|  + cnn_top_Pipeline_M0 |              |      | 0    | 0    |        |          |        |         |                  |
+|    SH0_U               | rom_1p       |      |      |      | pragma | SH0      | lutram | 1       | 3, 16, 1         |
+|    B0_U                | rom_1p       |      |      |      | pragma | B0       | lutram | 1       | 21, 16, 1        |
+|    W0_U                | rom_1p       |      |      |      | pragma | W0       | lutram | 1       | 8, 48, 1         |
+|  + cnn_top_Pipeline_G1 |              |      | 0    | 0    |        |          |        |         |                  |
+|    b1_1_U              | ram_1p       |      |      |      | pragma | b1_1     | lutram | 1       | 8, 64, 1         |
+|    b2_1_U              | ram_1p       |      |      |      | pragma | b2_1     | lutram | 1       | 8, 64, 1         |
+|  + cnn_top_Pipeline_M1 |              |      | 0    | 0    |        |          |        |         |                  |
+|    B1_U                | rom_1p       |      |      |      | pragma | B1       | lutram | 1       | 12, 16, 1        |
+|    W1_U                | rom_1p       |      |      |      | pragma | W1       | lutram | 1       | 8, 768, 1        |
+|    SH1_U               | rom_1p       |      |      |      | pragma | SH1      | lutram | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_G2 |              |      | 0    | 0    |        |          |        |         |                  |
+|    b1_2_U              | ram_1p       |      |      |      | pragma | b1_2     | lutram | 1       | 8, 256, 1        |
+|    b2_2_U              | ram_1p       |      |      |      | pragma | b2_2     | lutram | 1       | 8, 256, 1        |
+|  + cnn_top_Pipeline_M2 |              |      | 0    | 0    |        |          |        |         |                  |
+|    B2_U                | rom_1p       |      |      |      | pragma | B2       | lutram | 1       | 11, 16, 1        |
+|    W2_U                | rom_1p       |      |      |      | pragma | W2       | lutram | 1       | 8, 768, 1        |
+|    SH2_U               | rom_1p       |      |      |      | pragma | SH2      | lutram | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_G3 |              |      | 0    | 0    |        |          |        |         |                  |
+|    b1_3_U              | ram_1p       |      |      |      | pragma | b1_3     | lutram | 1       | 8, 1024, 1       |
+|    b2_3_U              | ram_1p       |      |      |      | pragma | b2_3     | lutram | 1       | 8, 1024, 1       |
+|  + cnn_top_Pipeline_M3 |              |      | 0    | 0    |        |          |        |         |                  |
+|    B3_U                | rom_1p       |      |      |      | pragma | B3       | lutram | 1       | 11, 16, 1        |
+|    W3_U                | rom_1p       |      |      |      | pragma | W3       | lutram | 1       | 8, 768, 1        |
+|    SH3_U               | rom_1p       |      |      |      | pragma | SH3      | lutram | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_G4 |              |      | 0    | 0    |        |          |        |         |                  |
+|    b1_4_U              | ram_1p       |      |      |      | pragma | b1_4     | lutram | 1       | 8, 4096, 1       |
+|    b2_4_U              | ram_1p       |      |      |      | pragma | b2_4     | lutram | 1       | 8, 4096, 1       |
+|  + cnn_top_Pipeline_M4 |              |      | 0    | 0    |        |          |        |         |                  |
+|    B4_U                | rom_1p       |      |      |      | pragma | B4       | lutram | 1       | 11, 16, 1        |
+|    W4_U                | rom_1p       |      |      |      | pragma | W4       | lutram | 1       | 8, 768, 1        |
+|    SH4_U               | rom_1p       |      |      |      | pragma | SH4      | lutram | 1       | 4, 16, 1         |
+|  + cnn_top_Pipeline_MO |              |      | 0    | 0    |        |          |        |         |                  |
+|    BO_U                | rom_1p       |      |      |      | pragma | BO       | lutram | 1       | 9, 3, 1          |
+|    WO_U                | rom_1p       |      |      |      | pragma | WO       | lutram | 1       | 8, 48, 1         |
++------------------------+--------------+------+------+------+--------+----------+--------+---------+------------------+
+
+
+================================================================
+== Pragma Report
+================================================================
+* Valid Pragma Syntax
++-----------------+---------------------------------------+------------------------------------+
+| Type            | Options                               | Location                           |
++-----------------+---------------------------------------+------------------------------------+
+| BIND_STORAGE    | variable=b1_0 type=ram_1p impl=lutram | es_f0/cnn.cpp:20 in cnn_top, b1_0  |
+| BIND_STORAGE    | variable=b2_0 type=ram_1p impl=lutram | es_f0/cnn.cpp:21 in cnn_top, b2_0  |
+| BIND_STORAGE    | variable=b1_1 type=ram_1p impl=lutram | es_f0/cnn.cpp:30 in cnn_top, b1_1  |
+| BIND_STORAGE    | variable=b2_1 type=ram_1p impl=lutram | es_f0/cnn.cpp:31 in cnn_top, b2_1  |
+| BIND_STORAGE    | variable=b1_2 type=ram_1p impl=lutram | es_f0/cnn.cpp:40 in cnn_top, b1_2  |
+| BIND_STORAGE    | variable=b2_2 type=ram_1p impl=lutram | es_f0/cnn.cpp:41 in cnn_top, b2_2  |
+| BIND_STORAGE    | variable=b1_3 type=ram_1p impl=lutram | es_f0/cnn.cpp:50 in cnn_top, b1_3  |
+| BIND_STORAGE    | variable=b2_3 type=ram_1p impl=lutram | es_f0/cnn.cpp:51 in cnn_top, b2_3  |
+| BIND_STORAGE    | variable=b1_4 type=ram_1p impl=lutram | es_f0/cnn.cpp:60 in cnn_top, b1_4  |
+| BIND_STORAGE    | variable=b2_4 type=ram_1p impl=lutram | es_f0/cnn.cpp:61 in cnn_top, b2_4  |
+| BIND_STORAGE    | variable=W0 type=rom_1p impl=lutram   | es_f0/cnn.cpp:73 in cnn_top, W0    |
+| BIND_STORAGE    | variable=B0 type=rom_1p impl=lutram   | es_f0/cnn.cpp:74 in cnn_top, B0    |
+| BIND_STORAGE    | variable=SH0 type=rom_1p impl=lutram  | es_f0/cnn.cpp:75 in cnn_top, SH0   |
+| BIND_STORAGE    | variable=W1 type=rom_1p impl=lutram   | es_f0/cnn.cpp:76 in cnn_top, W1    |
+| BIND_STORAGE    | variable=B1 type=rom_1p impl=lutram   | es_f0/cnn.cpp:77 in cnn_top, B1    |
+| BIND_STORAGE    | variable=SH1 type=rom_1p impl=lutram  | es_f0/cnn.cpp:78 in cnn_top, SH1   |
+| BIND_STORAGE    | variable=W2 type=rom_1p impl=lutram   | es_f0/cnn.cpp:79 in cnn_top, W2    |
+| BIND_STORAGE    | variable=B2 type=rom_1p impl=lutram   | es_f0/cnn.cpp:80 in cnn_top, B2    |
+| BIND_STORAGE    | variable=SH2 type=rom_1p impl=lutram  | es_f0/cnn.cpp:81 in cnn_top, SH2   |
+| BIND_STORAGE    | variable=W3 type=rom_1p impl=lutram   | es_f0/cnn.cpp:82 in cnn_top, W3    |
+| BIND_STORAGE    | variable=B3 type=rom_1p impl=lutram   | es_f0/cnn.cpp:83 in cnn_top, B3    |
+| BIND_STORAGE    | variable=SH3 type=rom_1p impl=lutram  | es_f0/cnn.cpp:84 in cnn_top, SH3   |
+| BIND_STORAGE    | variable=W4 type=rom_1p impl=lutram   | es_f0/cnn.cpp:85 in cnn_top, W4    |
+| BIND_STORAGE    | variable=B4 type=rom_1p impl=lutram   | es_f0/cnn.cpp:86 in cnn_top, B4    |
+| BIND_STORAGE    | variable=SH4 type=rom_1p impl=lutram  | es_f0/cnn.cpp:87 in cnn_top, SH4   |
+| BIND_STORAGE    | variable=WO type=rom_1p impl=lutram   | es_f0/cnn.cpp:88 in cnn_top, WO    |
+| BIND_STORAGE    | variable=BO type=rom_1p impl=lutram   | es_f0/cnn.cpp:89 in cnn_top, BO    |
+| ARRAY_PARTITION | variable=z complete                   | es_f0/cnn.cpp:92 in cnn_top, z     |
+| ARRAY_PARTITION | variable=zb complete                  | es_f0/cnn.cpp:93 in cnn_top, zb    |
+| ARRAY_PARTITION | variable=x0 complete                  | es_f0/cnn.cpp:96 in cnn_top, x0    |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:102 in cnn_top       |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:116 in cnn_top       |
+| BIND_OP         | variable=prod op=mul impl=fabric      | es_f0/cnn.cpp:121 in cnn_top, prod |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:169 in cnn_top       |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:183 in cnn_top       |
+| BIND_OP         | variable=prod op=mul impl=fabric      | es_f0/cnn.cpp:188 in cnn_top, prod |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:236 in cnn_top       |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:250 in cnn_top       |
+| BIND_OP         | variable=prod op=mul impl=fabric      | es_f0/cnn.cpp:255 in cnn_top, prod |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:303 in cnn_top       |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:317 in cnn_top       |
+| BIND_OP         | variable=prod op=mul impl=fabric      | es_f0/cnn.cpp:322 in cnn_top, prod |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:370 in cnn_top       |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:384 in cnn_top       |
+| BIND_OP         | variable=prod op=mul impl=fabric      | es_f0/cnn.cpp:389 in cnn_top, prod |
+| PIPELINE        | ii=1                                  | es_f0/cnn.cpp:440 in cnn_top       |
+| BIND_OP         | variable=prod op=mul impl=fabric      | es_f0/cnn.cpp:444 in cnn_top, prod |
+| UNROLL          |                                       | es_f0/cnn.cpp:474 in cnn_top       |
+| UNROLL          |                                       | es_f0/cnn.cpp:479 in cnn_top       |
++-----------------+---------------------------------------+------------------------------------+
+
+

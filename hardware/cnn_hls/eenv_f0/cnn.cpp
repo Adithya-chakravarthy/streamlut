@@ -16,11 +16,19 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS ARRAY_RESHAPE variable=b1_0 dim=2 complete
 #pragma HLS ARRAY_RESHAPE variable=b2_0 dim=2 complete
 #endif
+#ifdef LUTONLY
+#pragma HLS bind_storage variable=b1_0 type=ram_1p impl=lutram
+#pragma HLS bind_storage variable=b2_0 type=ram_1p impl=lutram
+#endif
     static int p0 = 0;
     static a_t b1_1[D1][CI1], b2_1[D1][CI1];
 #ifndef RT2
 #pragma HLS ARRAY_RESHAPE variable=b1_1 dim=2 complete
 #pragma HLS ARRAY_RESHAPE variable=b2_1 dim=2 complete
+#endif
+#ifdef LUTONLY
+#pragma HLS bind_storage variable=b1_1 type=ram_1p impl=lutram
+#pragma HLS bind_storage variable=b2_1 type=ram_1p impl=lutram
 #endif
     static int p1 = 0;
     static a_t b1_2[D2][CI2], b2_2[D2][CI2];
@@ -28,17 +36,29 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS ARRAY_RESHAPE variable=b1_2 dim=2 complete
 #pragma HLS ARRAY_RESHAPE variable=b2_2 dim=2 complete
 #endif
+#ifdef LUTONLY
+#pragma HLS bind_storage variable=b1_2 type=ram_1p impl=lutram
+#pragma HLS bind_storage variable=b2_2 type=ram_1p impl=lutram
+#endif
     static int p2 = 0;
     static a_t b1_3[D3][CI3], b2_3[D3][CI3];
 #ifndef RT2
 #pragma HLS ARRAY_RESHAPE variable=b1_3 dim=2 complete
 #pragma HLS ARRAY_RESHAPE variable=b2_3 dim=2 complete
 #endif
+#ifdef LUTONLY
+#pragma HLS bind_storage variable=b1_3 type=ram_1p impl=lutram
+#pragma HLS bind_storage variable=b2_3 type=ram_1p impl=lutram
+#endif
     static int p3 = 0;
     static a_t b1_4[D4][CI4], b2_4[D4][CI4];
 #ifndef RT2
 #pragma HLS ARRAY_RESHAPE variable=b1_4 dim=2 complete
 #pragma HLS ARRAY_RESHAPE variable=b2_4 dim=2 complete
+#endif
+#ifdef LUTONLY
+#pragma HLS bind_storage variable=b1_4 type=ram_1p impl=lutram
+#pragma HLS bind_storage variable=b2_4 type=ram_1p impl=lutram
 #endif
     static int p4 = 0;
 #ifdef FAST
@@ -48,6 +68,25 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS ARRAY_PARTITION variable=W3 dim=2 complete
 #pragma HLS ARRAY_PARTITION variable=W4 dim=2 complete
 #pragma HLS ARRAY_PARTITION variable=WO dim=2 complete
+#endif
+#ifdef LUTONLY
+#pragma HLS bind_storage variable=W0 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=B0 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=SH0 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=W1 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=B1 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=SH1 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=W2 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=B2 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=SH2 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=W3 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=B3 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=SH3 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=W4 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=B4 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=SH4 type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=WO type=rom_1p impl=lutram
+#pragma HLS bind_storage variable=BO type=rom_1p impl=lutram
 #endif
     static z_t z[NCLS], zb[2];
 #pragma HLS ARRAY_PARTITION variable=z complete
@@ -92,7 +131,13 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS PIPELINE II=1
             in_t v = (k == 0) ? ta0[c] : ((k == 1) ? tb0[c] : tc0[c]);
             acc_t base = (k == 0 && c == 0) ? (acc_t)B0[o] : acc;
+#ifdef LUTONLY
+            acc_t prod = W0[o][k * CI0 + c] * v;
+#pragma HLS bind_op variable=prod op=mul impl=fabric
+            acc = base + prod;
+#else
             acc = base + W0[o][k * CI0 + c] * v;
+#endif
             if (k == 2 && c == CI0 - 1) y0[o] = clampa(rqs(acc, SH0[o]));
             if (c == CI0 - 1) { c = 0; if (k == 2) { k = 0; o++; } else { k++; } } else { c++; }
         }
@@ -153,7 +198,13 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS PIPELINE II=1
             a_t v = (k == 0) ? ta1[c] : ((k == 1) ? tb1[c] : tc1[c]);
             acc_t base = (k == 0 && c == 0) ? (acc_t)B1[o] : acc;
+#ifdef LUTONLY
+            acc_t prod = W1[o][k * CI1 + c] * v;
+#pragma HLS bind_op variable=prod op=mul impl=fabric
+            acc = base + prod;
+#else
             acc = base + W1[o][k * CI1 + c] * v;
+#endif
             if (k == 2 && c == CI1 - 1) y1[o] = clampa(rqs(acc, SH1[o]));
             if (c == CI1 - 1) { c = 0; if (k == 2) { k = 0; o++; } else { k++; } } else { c++; }
         }
@@ -214,7 +265,13 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS PIPELINE II=1
             a_t v = (k == 0) ? ta2[c] : ((k == 1) ? tb2[c] : tc2[c]);
             acc_t base = (k == 0 && c == 0) ? (acc_t)B2[o] : acc;
+#ifdef LUTONLY
+            acc_t prod = W2[o][k * CI2 + c] * v;
+#pragma HLS bind_op variable=prod op=mul impl=fabric
+            acc = base + prod;
+#else
             acc = base + W2[o][k * CI2 + c] * v;
+#endif
             if (k == 2 && c == CI2 - 1) y2[o] = clampa(rqs(acc, SH2[o]));
             if (c == CI2 - 1) { c = 0; if (k == 2) { k = 0; o++; } else { k++; } } else { c++; }
         }
@@ -275,7 +332,13 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS PIPELINE II=1
             a_t v = (k == 0) ? ta3[c] : ((k == 1) ? tb3[c] : tc3[c]);
             acc_t base = (k == 0 && c == 0) ? (acc_t)B3[o] : acc;
+#ifdef LUTONLY
+            acc_t prod = W3[o][k * CI3 + c] * v;
+#pragma HLS bind_op variable=prod op=mul impl=fabric
+            acc = base + prod;
+#else
             acc = base + W3[o][k * CI3 + c] * v;
+#endif
             if (k == 2 && c == CI3 - 1) y3[o] = clampa(rqs(acc, SH3[o]));
             if (c == CI3 - 1) { c = 0; if (k == 2) { k = 0; o++; } else { k++; } } else { c++; }
         }
@@ -336,7 +399,13 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
 #pragma HLS PIPELINE II=1
             a_t v = (k == 0) ? ta4[c] : ((k == 1) ? tb4[c] : tc4[c]);
             acc_t base = (k == 0 && c == 0) ? (acc_t)B4[o] : acc;
+#ifdef LUTONLY
+            acc_t prod = W4[o][k * CI4 + c] * v;
+#pragma HLS bind_op variable=prod op=mul impl=fabric
+            acc = base + prod;
+#else
             acc = base + W4[o][k * CI4 + c] * v;
+#endif
             if (k == 2 && c == CI4 - 1) y4[o] = clampa(rqs(acc, SH4[o]));
             if (c == CI4 - 1) { c = 0; if (k == 2) { k = 0; o++; } else { k++; } } else { c++; }
         }
@@ -385,7 +454,13 @@ void cnn_top(code_t code_in, bit_t first_in, bit_t speed_in, s_t *s0, s_t *s1, s
         MO: for (int n = 0; n < NCLS * CH; n++) {
 #pragma HLS PIPELINE II=1
             acc_t base = (c == 0) ? (acc_t)BO[k] : acc;
+#ifdef LUTONLY
+            acc_t prod = WO[k][c] * y4[c];
+#pragma HLS bind_op variable=prod op=mul impl=fabric
+            acc = base + prod;
+#else
             acc = base + WO[k][c] * y4[c];
+#endif
             if (c == CH - 1) { s[k] = (s_t)rqs(acc, OSH); c = 0; k++; } else { c++; }
         }
     }

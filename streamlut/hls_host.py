@@ -93,7 +93,7 @@ def parse_component(cdir, log_text):
     return out
 
 
-def main(argv=None, runner=None):
+def main(argv=None, runner=None, final_note=True):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--vitis", default=None)
     ap.add_argument("--only", nargs="*", default=None)
@@ -160,7 +160,8 @@ def main(argv=None, runner=None):
             cdir = here / c["name"]
             for f in list(cdir.rglob("*.rpt")) + list(cdir.rglob("csynth.xml")):
                 z.write(f, f"{c['name']}/{f.relative_to(cdir)}")
-    print(f"\nSaved {summary_path} and {here / 'hls_reports.zip'} - send both back.")
+    if final_note:
+        print(f"\nSaved {summary_path} and {here / 'hls_reports.zip'} - send both back.")
     return summary
 
 

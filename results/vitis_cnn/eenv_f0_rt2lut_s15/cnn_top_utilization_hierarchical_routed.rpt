@@ -1,0 +1,66 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2025 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2025.1 (win64) Build 6140274 Thu May 22 00:12:29 MDT 2025
+| Date         : Mon Dec  7 15:58:21 2026
+| Host         : LAPTOP-OK839GF4 running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -hierarchical_depth 6 -file ./report/cnn_top_utilization_hierarchical_routed.rpt
+| Design       : bd_0_wrapper
+| Device       : xc7s15csga225-1
+| Speed File   : -1
+| Design State : Routed
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++----------------------------------------------------+------------------------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+|                      Instance                      |                                 Module                                 | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++----------------------------------------------------+------------------------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+| bd_0_wrapper                                       |                                                                  (top) |       4583 |       2987 |    1530 |   66 | 2832 |      0 |      0 |          0 |
+|   bd_0_i                                           |                                                                   bd_0 |       4583 |       2987 |    1530 |   66 | 2832 |      0 |      0 |          0 |
+|     hls_inst                                       |                                                        bd_0_hls_inst_0 |       4583 |       2987 |    1530 |   66 | 2832 |      0 |      0 |          0 |
+|       inst                                         |                                                bd_0_hls_inst_0_cnn_top |       4583 |       2987 |    1530 |   66 | 2832 |      0 |      0 |          0 |
+|         (inst)                                     |                                                bd_0_hls_inst_0_cnn_top |        386 |        378 |       0 |    8 |  587 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_G0_fu_395             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G0 |        148 |        114 |      34 |    0 |  212 |      0 |      0 |          0 |
+|           (grp_cnn_top_Pipeline_G0_fu_395)         |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G0 |         70 |         70 |       0 |    0 |  176 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_G2_fu_462             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G2 |         91 |         27 |      64 |    0 |   33 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_G3_fu_489             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G3 |        308 |         52 |     256 |    0 |   35 |      0 |      0 |          0 |
+|           b2_3_U                                   | bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G3_b1_3_RAM_1P_LUTRAM_1R1W_26 |        137 |          9 |     128 |    0 |    8 |      0 |      0 |          0 |
+|           b1_3_U                                   |    bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G3_b1_3_RAM_1P_LUTRAM_1R1W |        139 |         11 |     128 |    0 |    8 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_G4_fu_516             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G4 |       1157 |        133 |    1024 |    0 |   37 |      0 |      0 |          0 |
+|           flow_control_loop_pipe_sequential_init_U |      bd_0_hls_inst_0_cnn_top_flow_control_loop_pipe_sequential_init_25 |         66 |         66 |       0 |    0 |    2 |      0 |      0 |          0 |
+|           b1_4_U                                   |    bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G4_b1_4_RAM_1P_LUTRAM_1R1W |        544 |         32 |     512 |    0 |    8 |      0 |      0 |          0 |
+|           b2_4_U                                   | bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_G4_b1_4_RAM_1P_LUTRAM_1R1W_24 |        545 |         33 |     512 |    0 |    8 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_M0_fu_415             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M0 |        356 |        347 |       0 |    9 |  340 |      0 |      0 |          0 |
+|           (grp_cnn_top_Pipeline_M0_fu_415)         |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M0 |        129 |        120 |       0 |    9 |  308 |      0 |      0 |          0 |
+|           B0_U                                     |        bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M0_B0_ROM_1P_LUTRAM_1R |         68 |         68 |       0 |    0 |   20 |      0 |      0 |          0 |
+|           mul_18s_8s_26_1_1_U20                    |                              bd_0_hls_inst_0_cnn_top_mul_18s_8s_26_1_1 |        134 |        134 |       0 |    0 |    0 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_M1_fu_448             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M1 |        389 |        378 |       0 |   11 |  295 |      0 |      0 |          0 |
+|           (grp_cnn_top_Pipeline_M1_fu_448)         |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M1 |        260 |        249 |       0 |   11 |  270 |      0 |      0 |          0 |
+|           B1_U                                     |        bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M1_B1_ROM_1P_LUTRAM_1R |         65 |         65 |       0 |    0 |   12 |      0 |      0 |          0 |
+|           mul_8s_8ns_16_1_1_U43                    |                           bd_0_hls_inst_0_cnn_top_mul_8s_8ns_16_1_1_22 |         68 |         68 |       0 |    0 |    0 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_M2_fu_475             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M2 |        388 |        377 |       0 |   11 |  295 |      0 |      0 |          0 |
+|           (grp_cnn_top_Pipeline_M2_fu_475)         |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M2 |        258 |        247 |       0 |   11 |  270 |      0 |      0 |          0 |
+|           B2_U                                     |        bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M2_B2_ROM_1P_LUTRAM_1R |         65 |         65 |       0 |    0 |   12 |      0 |      0 |          0 |
+|           mul_8s_8ns_16_1_1_U58                    |                           bd_0_hls_inst_0_cnn_top_mul_8s_8ns_16_1_1_20 |         68 |         68 |       0 |    0 |    0 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_M3_fu_502             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M3 |        366 |        355 |       0 |   11 |  285 |      0 |      0 |          0 |
+|           (grp_cnn_top_Pipeline_M3_fu_502)         |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M3 |        240 |        229 |       0 |   11 |  261 |      0 |      0 |          0 |
+|           B3_U                                     |        bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M3_B3_ROM_1P_LUTRAM_1R |         65 |         65 |       0 |    0 |   12 |      0 |      0 |          0 |
+|           mul_8s_8ns_16_1_1_U72                    |                           bd_0_hls_inst_0_cnn_top_mul_8s_8ns_16_1_1_18 |         68 |         68 |       0 |    0 |    0 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_M4_fu_529             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M4 |        369 |        358 |       0 |   11 |  285 |      0 |      0 |          0 |
+|           (grp_cnn_top_Pipeline_M4_fu_529)         |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M4 |        241 |        230 |       0 |   11 |  261 |      0 |      0 |          0 |
+|           B4_U                                     |        bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_M4_B4_ROM_1P_LUTRAM_1R |         65 |         65 |       0 |    0 |   12 |      0 |      0 |          0 |
+|           mul_8s_8ns_16_1_1_U86                    |                              bd_0_hls_inst_0_cnn_top_mul_8s_8ns_16_1_1 |         68 |         68 |       0 |    0 |    0 |      0 |      0 |          0 |
+|         grp_cnn_top_Pipeline_MO_fu_543             |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_MO |        446 |        441 |       0 |    5 |  261 |      0 |      0 |          0 |
+|           (grp_cnn_top_Pipeline_MO_fu_543)         |                            bd_0_hls_inst_0_cnn_top_cnn_top_Pipeline_MO |        362 |        357 |       0 |    5 |  245 |      0 |      0 |          0 |
+|           mul_8ns_8s_16_1_1_U94                    |                              bd_0_hls_inst_0_cnn_top_mul_8ns_8s_16_1_1 |         69 |         69 |       0 |    0 |    0 |      0 |      0 |          0 |
++----------------------------------------------------+------------------------------------------------------------------------+------------+------------+---------+------+------+--------+--------+------------+
+* Note: The sum of lower-level cells may be larger than their parent cells total, due to cross-hierarchy LUT combining
+
+
