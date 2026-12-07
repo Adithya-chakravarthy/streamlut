@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "StreamLUT: code, generated hardware and results"
+authors:
+  - family-names: "C"
+    given-names: "Adithya"
+    affiliation: "BMS College of Engineering, Bengaluru, India"
+license: MIT
+repository-code: "https://github.com/Adithya-chakravarthy/streamlut"
+keywords:
+  - weightless neural networks
+  - lookup-table networks
+  - FPGA
+  - streaming inference
+  - condition monitoring
+preferred-citation:
+  type: article
+  title: "StreamLUT: Streaming Weightless Neural Networks for Per-Sample Fault Detection on Small FPGAs"
+  authors:
+    - family-names: "C"
+      given-names: "Adithya"
+  journal: "IEEE Embedded Systems Letters"
+  year: 2026
+  notes: "Submitted"

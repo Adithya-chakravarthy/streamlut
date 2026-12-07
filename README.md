@@ -1,10 +1,43 @@
-# StreamLUT (work in progress)
+# StreamLUT
 
-Streaming weightless (LUT-based) neural networks that learn their temporal taps, for
-per-sample sensor inference on a low-cost FPGA (Digilent Cmod A7-35T, XC7A35T).
-Code for a planned IEEE Embedded Systems Letters submission.
+Streaming weightless (lookup-table) neural networks for per-sample fault detection on small FPGAs.
 
-**Status:**
+This repository holds the code, the generated hardware and the result files of the letter
+
+> Adithya C, "StreamLUT: Streaming Weightless Neural Networks for Per-Sample Fault Detection on Small FPGAs," submitted to *IEEE Embedded Systems Letters*, 2026.
+
+StreamLUT is a causal, dilated temporal-convolutional weightless network (a DWN with 6-input LUT nodes). It takes one raw 12-bit ADC sample per clock cycle and decides on every sample. Its LUT kernels are shared over time and its history is kept in shift-register delay lines, so the 786 LUT evaluations per sample do not grow with the 683-sample receptive field. A generator (`streamlut/rtl.py`) turns a trained integer model into Verilog that reproduces it bit for bit. On the Paderborn bearing data, with every test bearing unseen, it is compared with a causal CNN of the same receptive field built at 8 bits with Vitis HLS, on the XC7A35T (Digilent Cmod A7) and the XC7S15.
+
+## Check the letter's numbers
+
+```
+pip install numpy
+python paper_numbers.py
+```
+
+The script reads only `results/` and recomputes every number in the letter's tables, accuracy, alarm, hardware, verification and ECG statements: 219 checks, each printed next to the value in the letter. The confidence intervals use the same bootstrap function and seed as the notebooks, so they come out identical. The rows taken from the literature (Einhaus et al.) are not checked.
+
+## Where each result comes from
+
+| In the letter | Produced by | Files |
+|---|---|---|
+| Table I, StreamLUT rows; no-learning baseline | Week 6b (5 seeds, integer decision stage) | `results/w6b_report.json` |
+| Table I, CNN rows; comparisons and CIs; fold-2 analysis | Week 9b (8-bit CNN, 5 seeds) with Week 6b | `results/w9b_report.json`, `results/w6b_report.json` |
+| CNN width (8 bits) and the rule that chose it | Week 9 | `results/w9_report.json` |
+| Table II and the alarm figures | Weeks 6b and 9b (per-bearing and per-episode records) | as above |
+| Bearings behind each test episode (for the bootstrap) | `notebooks/paper2_pu_episode_map.ipynb` | `results/pu_episode_bearings.json` |
+| Table III, StreamLUT rows; cost model; Fmax | Week 7 (Vivado out-of-context builds of `hardware/streamlut_verilog/`) | `results/vivado_streamlut/`, `results/w7_report.json` |
+| Table III, CNN rows | Week 9 (FAST) and the RT2 rebuild (Vitis HLS 2025.1) | `results/hls_summary.json`, `results/vitis_cnn/` |
+| Verilator simulation of every test sample | Week 7 | `results/w7_report.json` |
+| Board test (Cmod A7, 2-Mbaud UART) | Week 8 | `results/board_report.json`, `results/w8_report.json` |
+| Limitations: ECG (MIT-BIH AFDB) | Weeks 6 and 6c | `results/w6_report.json`, `results/w6c_report.json` |
+
+The trained models themselves are not stored here (`*.pt` is ignored). The seed-0 StreamLUT models of all three folds are in `hardware/streamlut_verilog/` in the form the FPGA runs (truth tables as LUT6 INIT values), and the fold-0 CNNs in `hardware/cnn_hls/` (8-bit weights in the C++).
+
+## Development record, by week
+
+The work was run week by week. Each step's questions and decision rules were written down before it ran; where a rule was changed after results had been seen, the record says so (evaluation v1.3 and v1.4 under Protocol versions). The record below is kept as it was written.
+
 - **Week 1 (done):** the CWRU data pipeline and the frozen evaluation protocol.
 - **Week 2 (done):** the CWRU pilot for gate G0, three model families:
   - A′: a streamed flat DWN with taps at the input only;
@@ -33,9 +66,21 @@ Code for a planned IEEE Embedded Systems Letters submission.
 - **Week 6:** the second dataset, MIT-BIH AFDB (atrial fibrillation in ECG):
   - record-wise 5-fold cross-validation with C-S, Cenv, E-S and Eenv under the frozen v1.4 decision stage;
   - per-sample, EC57-style episode/duration, onset-delay and Einhaus-style 42-s window metrics, with record-bootstrap CIs.
+- **Week 6b (laptop GPU):** C-S, Cenv, E-S and Eenv with 4 more seeds on Paderborn (seed 0 re-scored), the FPGA's integer decision stage (Z ← Z + s − (Z >> 12) on the popcounts, ties to the lower class), a no-learning baseline (a threshold on RMS, envelope mean or kurtosis of the last 256 ms) and confidence intervals that resample whole test bearings and seeds.
+- **Week 6c (laptop GPU):** the ECG difference-channel fallback of plan v3.2, run because raw thresholds failed across AFDB records in Week 6: the same models and recipe with the first difference of the codes as input (Cd, Ed), compared with Week 6's models.
+- **Week 7 (laptop, CPU):** the Verilog generator (`streamlut/rtl.py`): one module per integer export (thermometer and envelope front end, LUT layers with shift registers, popcount, the integer decision stage), a self-checking testbench, bit-exact simulation of every test episode with Verilator (and iverilog on an excerpt), and Vivado out-of-context builds on the XC7A35T and XC7S15.
+- **Week 8 (laptop, CPU, then the Cmod A7):** the board test (`streamlut/board.py`, `streamlut/board_host.py`). The Week 7 core runs at 100 MHz (MMCM from the board's 12 MHz) behind a 2-Mbaud UART with a small protocol (START, REPORT, ID). The board returns one byte per output sample and, per stream, a count and a CRC-32 of every popcount and running average. The board top is simulated at its UART pins with iverilog and Verilator. Vivado builds the bitstreams, and a Windows script programs the board for each model and fold, streams the whole test set and compares every byte with the Python reference.
+- **Week 9 (laptop, then Vitis HLS on Windows):** the CNN baselines (E-S, Eenv) on the same FPGAs (`streamlut/cnnq.py`, `streamlut/cnn_hls.py`, `streamlut/hls_host.py`).
+  - Fixed point after training: per-channel power-of-two weight scales, per-layer activation scales from training data; 8 or 16 bits by a validation rule.
+  - Accuracy on every fold at float, 8 and 16 bits.
+  - C++ for Vitis HLS with the LUT networks' streaming structure: delay lines per layer, the same integer decision stage. It is checked bit for bit against the integer model with g++ and with Vitis C simulation.
+  - Three forms of the same arithmetic, built on the XC7A35T and XC7S15 at 100 MHz: FAST (the 48 products of an output channel in parallel), RT (one multiply-accumulate per clock, nested loops) and RT2 (as RT, one flat loop per layer).
+  - Vitis HLS 2025.1 crashed on all four RT builds (in its own range-analysis pass, after the C simulation had passed). RT2 was added on 6 Dec and built on both FPGAs; `hardware/cnn_hls/` holds the C++ and scripts of that rebuild exactly as run. The letter's real-time CNN rows are RT2.
+- **Week 9b (laptop):** the 8-bit CNN (the width Week 9 chose, as built for the FPGA) for all five seeds, scored with the integer decision stage, and Week 6b's comparisons redone with it (H1: 8-bit against float; H2: StreamLUT against the CNN, significant only if the CI excludes 0 with both CNN versions; H3: unseen healthy bearings read correctly). No training. The letter's accuracy tables use these runs for the CNN.
 - **Laptop GPU check:** a one-time notebook that verifies the code on the user's own GPU (WSL2 Ubuntu): self-tests, speed and memory of every model kind, and integer exactness.
 
-The Verilog generator and the board results come later.
+**Not done:** energy measured on the board. The letter reports Vivado's power estimates and says so.
+
 
 ## Layout
 - `streamlut/` is the Python package:
@@ -76,9 +121,15 @@ The Verilog generator and the board results come later.
   - `paper2_w5d_physics.ipynb`: Week 5d, the physics front end, artificial-damage training, the fault-period test and learned per-layer taps (27 runs). T4 GPU, about 4–4½ h, resumable.
   - `paper2_w6_afdb.ipynb`: Week 6, AFDB with record-wise 5-fold CV (20 runs). T4 GPU, about 2–2½ h, resumable.
   - `paper2_w6_afdb_local.ipynb`: the same Week 6 notebook for the laptop GPU (JupyterLab in WSL2 Ubuntu; data and results in `~/streamlut_drive`), about 1–1½ h.
+  - `paper2_w6b_seeds_local.ipynb`: Week 6b on the laptop GPU (seeds, integer decision stage, no-learning baseline), about 2–3 h, resumable. Needs the Week 3 data and the Week 4 / 5d models copied to `~/streamlut_drive`.
+  - `paper2_w6c_diff_local.ipynb`: Week 6c on the laptop GPU (AFDB with the difference channel), about 30 min. Needs Week 6's AFDB download and runs in `~/streamlut_drive`.
+  - `paper2_w7_rtl_local.ipynb`: Week 7 on the laptop (no GPU): Verilog for C-S and Cenv, bit-exact simulation against the Python models, and the Vivado script (`C:\streamlut_hw\run_all.tcl`). About 20–40 min.
+  - `paper2_w8_board_local.ipynb`: Week 8 on the laptop (no GPU), about 10–20 min. It writes `C:\streamlut_board\`: the board Verilog, the Cmod A7 pins, `build_board.tcl` (6 bitstreams), the test files (`tx.bin`, `rx_expect.bin`, `index.json` per model and fold) and `board_host.py`, after simulating the board at its UART pins.
+  - `paper2_w9_cnn_hls_local.ipynb`: Week 9 on the laptop (GPU optional), about 10–20 min, as run: it builds RT and FAST. It writes `C:\streamlut_cnn\` (C++ for Vitis HLS, test vectors, one Tcl script per build, `hls_host.py`). Then `python hls_host.py` on Windows runs the Vitis builds and writes `hls_summary.json`. `build_w9_notebook.py` now regenerates it with RT2 as well (12 builds).
+  - `paper2_w9b_cnn_int8_seeds_local.ipynb`: Week 9b on the laptop, about 20–30 min, no training. Needs Weeks 6b and 9 in `~/streamlut_drive`.
   - `paper2_pu_episode_map.ipynb`: exports each Paderborn validation/test episode's bearings, for the two-way bootstrap. Colab CPU, about 1 min.
   - `paper2_local_gpu_check.ipynb`: a one-time check of the user's own GPU (JupyterLab in WSL2 Ubuntu), about 15–20 min.
-- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py`, `build_w5a_notebook.py` to `build_w5d_notebook.py`, `build_w6_notebook.py` (`--local` for the laptop version), `build_local_check_notebook.py` and `build_pu_map_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
+- `build_notebook.py`, `build_w2_notebook.py` to `build_w4_notebook.py`, `build_w5a_notebook.py` to `build_w5d_notebook.py`, `build_w6_notebook.py` (`--local` for the laptop version), `build_w6b_notebook.py`, `build_w6c_notebook.py`, `build_w7_notebook.py`, `build_w8_notebook.py`, `build_w9_notebook.py`, `build_w9b_notebook.py`, `build_local_check_notebook.py` and `build_pu_map_notebook.py` rebuild the notebooks from `streamlut/`. They write to the repo root; root-level notebooks are ignored by git.
 - `tests/`:
   - `run_local_test.py`: end-to-end data and protocol test on synthetic CWRU-shaped files.
   - `test_notebook_glue.py`: runs the Week 1 notebook's non-Colab cells.
@@ -94,6 +145,17 @@ The Verilog generator and the board results come later.
   - `test_w6_glue.py`: runs every Week 6 notebook cell against a local web server holding a synthetic AFDB in the real WFDB formats (download, reader, folds, 20 runs, resume, A1–A4, figure, Paderborn map, report).
   - `test_local_check_glue.py`: runs the laptop GPU check notebook on the stand-in.
   - `test_w6_local_variant.py`: checks that the laptop version of Week 6 differs from the Colab version only in its setup cells, runs those, and runs the Paderborn map notebook.
+  - `test_w6c_glue.py`: runs every Week 6c notebook cell on the Week 6 test output (synthetic AFDB and tiny runs): the difference input and its thresholds, Week 6's models unchanged in the comparisons, resume.
+  - `test_w7_glue.py`: runs every Week 7 notebook cell with the simulators replaced by the Python testbench (`rtl.check_files`) on the same stimulus files (generation, wiring check, files, parsing, Vivado script, report), and checks that a wrong expectation is caught.
+  - `test_w8_glue.py`: runs every Week 8 notebook cell with the simulators replaced by the board's Python model (`board.emulate`) on the same files, then runs `board_host.py` on the folder it wrote against a fake board.
+  - `test_w9_glue.py`: runs every Week 9 notebook cell with the NumPy stand-in for torch and tiny CNNs (float check, fixed point, accuracy, width rule, C++ in all three forms checked with g++, the Tcl files), then `hls_host.py` with a stand-in for Vitis that writes its report formats.
+  - `test_w9b_glue.py`: runs every Week 9b notebook cell on the Week 6b and Week 9 test output (seed 0 must reproduce Week 9, resume, the float-CNN comparisons must reproduce Week 6b, H3 against a direct count).
+  - `test_board_host.py`: `board_host.py` against a fake serial port backed by `board.emulate`: all pass, window mode, a corrupted byte (located), a lost byte (flagged), the wrong bitstream (ID check).
+  - `test_w6b_glue.py`: runs every Week 6b notebook cell on the Week 5d test output with tiny models (seed-0 re-scoring that must reproduce Weeks 5c/5d exactly, two trained seeds, integer stage, baseline, summary, resume).
+
+- `hardware/`: the designs exactly as built (see `hardware/README.md`): the StreamLUT Verilog of the six models in the letter, and the CNN's C++ and Vitis scripts of the RT2 rebuild.
+- `results/`: the reports of every run behind the letter and the Vivado and Vitis reports of its hardware rows (see `results/README.md`).
+- `paper_numbers.py`: recomputes every number in the letter's tables and results from `results/` and compares it with the printed value.
 
 ## Data
 No data set is stored here; the notebooks download them.
@@ -157,7 +219,20 @@ python tests/test_w5d_glue.py
 python tests/test_w6_glue.py
 python tests/test_local_check_glue.py
 python tests/test_w6_local_variant.py
+python tests/test_w6b_glue.py
+python tests/test_w6c_glue.py
+python tests/test_w7_glue.py
+python tests/test_board_host.py
+python tests/test_w8_glue.py
+python tests/test_w9_glue.py
+python tests/test_w9b_glue.py
+python paper_numbers.py
 ```
 
+`python -c "from streamlut import rtl; rtl.self_test()"` checks the generator's wiring in Python (no simulator needed); the Week 7 notebook then simulates the Verilog itself with Verilator and iverilog. `python -c "from streamlut import board; board.self_test()"` checks the board protocol: the expected bytes against an independent emulation, the CRC, and the packet layouts. `python -c "from streamlut import cnnq, cnn_hls; cnnq.self_test(); cnn_hls.self_test()"` checks the fixed-point CNN and compiles its C++ (RT, RT2 and FAST) with g++. `python paper_numbers.py` recomputes the letter's numbers from `results/` (about 20 s).
+
 ## License
-MIT (see LICENSE).
+Code: MIT (see LICENSE). No data are stored here; the data sets keep their own licences (see Data).
+
+## Citation
+If you use this code, please cite the letter (see `CITATION.cff`; the DOI of the archived release is on the Zenodo badge once it exists).

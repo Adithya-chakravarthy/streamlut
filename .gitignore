@@ -44,3 +44,25 @@ nbtest_root_w6/
 nbtest_afdb_server/
 nbtest_root_local/
 nbtest_root_w6_local/
+
+# Local test output of tests/test_w6b_glue.py
+nbtest_root_w6b/
+
+# Local test output of tests/test_w7_glue.py
+nbtest_root_w7/
+
+# Local test output of tests/test_w6c_glue.py
+nbtest_root_w6c/
+
+# Local test output of tests/test_w8_glue.py
+nbtest_root_w8/
+
+# Board test files and bitstreams (rebuilt by the Week 8 notebook and Vivado)
+*.bin
+*.bit
+
+# Local test output of tests/test_w9_glue.py
+nbtest_root_w9/
+
+# Local test output of tests/test_w9b_glue.py
+nbtest_root_w9b/
